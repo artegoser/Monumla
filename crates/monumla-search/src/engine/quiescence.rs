@@ -22,6 +22,26 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
             });
         }
     }
+
+    fn stand_pat_cutoff(
+        &mut self,
+        key: Option<u128>,
+        depth: u8,
+        ply: u16,
+        score: i32,
+        bound: Bound,
+    ) -> Line<D::Action> {
+        self.statistics.cutoffs += 1;
+        let line = Line {
+            score,
+            actions: Vec::new(),
+            terminal: false,
+            proven: false,
+        };
+        self.store_quiet(key, depth, ply, &line, bound);
+        line
+    }
+
     pub(super) fn quiet(
         &mut self,
         position: &D::Position,
@@ -67,29 +87,36 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
         }
         let original_alpha = alpha;
         let original_beta = beta;
-        let evaluation = self.domain.evaluate(position, self.perspective)?;
-        if depth > 0 {
-            let cutoff = match self.domain.role(position, self.perspective)? {
-                NodeRole::Maximize => evaluation >= beta,
-                NodeRole::Minimize => evaluation <= alpha,
+        let role = if depth > 0 {
+            Some(self.domain.role(position, self.perspective)?)
+        } else {
+            None
+        };
+        let evaluation = if let Some(role) = role {
+            let (threshold, bound) = match role {
+                NodeRole::Maximize => (beta, Bound::Lower),
+                NodeRole::Minimize => (alpha, Bound::Upper),
+            };
+            if let Some(score) =
+                self.domain
+                    .stand_pat_bound(position, self.perspective, role, threshold)?
+            {
+                if self.domain.allows_stand_pat(position)? == Some(true) {
+                    return Ok(self.stand_pat_cutoff(quiet_key, depth, ply, score, bound));
+                }
+            }
+            let evaluation = self.domain.evaluate(position, self.perspective)?;
+            let cutoff = match role {
+                NodeRole::Maximize => evaluation >= threshold,
+                NodeRole::Minimize => evaluation <= threshold,
             };
             if cutoff && self.domain.allows_stand_pat(position)? == Some(true) {
-                self.statistics.cutoffs += 1;
-                let line = Line {
-                    score: evaluation,
-                    actions: Vec::new(),
-                    terminal: false,
-                    proven: false,
-                };
-                let bound = if evaluation >= beta {
-                    Bound::Lower
-                } else {
-                    Bound::Upper
-                };
-                self.store_quiet(quiet_key, depth, ply, &line, bound);
-                return Ok(line);
+                return Ok(self.stand_pat_cutoff(quiet_key, depth, ply, evaluation, bound));
             }
-        }
+            evaluation
+        } else {
+            self.domain.evaluate(position, self.perspective)?
+        };
         let Some(mut tactical) = (if depth > 0 {
             self.domain.quiescence(position)?
         } else {
@@ -104,7 +131,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
             self.store_quiet(quiet_key, depth, ply, &line, Bound::Exact);
             return Ok(line);
         };
-        let role = self.domain.role(position, self.perspective)?;
+        let role = role.expect("tactical continuation requires positive depth");
         let mut best = if tactical.stand_pat {
             Some(Line {
                 score: evaluation,

@@ -394,7 +394,7 @@ impl ChessRules {
         entity: EntityId,
         safety: &mut Option<KingSafety>,
     ) -> Result<Vec<PseudoMove>, ChessError> {
-        self.legal_moves_up_to(state, history, entity, safety, usize::MAX)
+        self.legal_moves_up_to(state, history, entity, safety, usize::MAX, false)
     }
 
     /// Reuse the pseudo-move buffer and stop early for a legal-move witness.
@@ -405,6 +405,7 @@ impl ChessRules {
         entity: EntityId,
         safety: &mut Option<KingSafety>,
         limit: usize,
+        quiet_only: bool,
     ) -> Result<Vec<PseudoMove>, ChessError> {
         let actor = state.entity(entity)?;
         let side =
@@ -444,6 +445,9 @@ impl ChessRules {
         let masks = assessment.and_then(|assessment| assessment.masks.as_ref());
         for index in 0..moves.len() {
             let movement = moves[index];
+            if quiet_only && crate::interaction::is_tactical(actor.entity_type, side, &movement) {
+                continue;
+            }
             let captured = movement.capture.map(|id| state.entity(id)).transpose()?;
             if captured.is_some_and(|entity| entity.entity_type == KING) {
                 continue;
@@ -532,7 +536,29 @@ impl ChessRules {
     ) -> Result<bool, ChessError> {
         for entity in state.entities.values().filter(|e| e.owner == side.player()) {
             if !self
-                .legal_moves_up_to(state, history, entity.id, safety, 1)?
+                .legal_moves_up_to(state, history, entity.id, safety, 1, false)?
+                .is_empty()
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    pub(crate) fn has_quiet_move(
+        &self,
+        state: &GameState,
+        history: Option<&History>,
+        side: ChessSide,
+        safety: &mut Option<KingSafety>,
+    ) -> Result<bool, ChessError> {
+        for entity in state
+            .entities
+            .values()
+            .filter(|entity| entity.owner == side.player() && entity.controller == entity.owner)
+        {
+            if !self
+                .legal_moves_up_to(state, history, entity.id, safety, 1, true)?
                 .is_empty()
             {
                 return Ok(true);

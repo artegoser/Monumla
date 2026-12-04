@@ -246,6 +246,12 @@ pub enum InteractionError {
 /// resolve a selected choice. A rule may mutate `turn.working` by recording a
 /// step, or it may only update `draft` while collecting a multi-part input.
 pub trait InteractionRules {
+    /// Certifies a complete, quiet move through the ordinary rules.
+    /// False leaves the caller free to look for other legal witnesses.
+    fn quiet_move_witness(&self, _turn: &TurnSession) -> Result<bool, InteractionError> {
+        Ok(false)
+    }
+
     fn summarize_choices(
         &self,
         _turn: &TurnSession,
@@ -454,6 +460,10 @@ pub fn recorded_step(kind: impl Into<String>) -> RecordedAction {
 }
 
 impl<R: InteractionRules + ?Sized> InteractionRules for std::sync::Arc<R> {
+    fn quiet_move_witness(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
+        (**self).quiet_move_witness(turn)
+    }
+
     fn summarize_choices(
         &self,
         turn: &TurnSession,
@@ -489,6 +499,10 @@ impl<R: InteractionRules + ?Sized> InteractionRules for std::sync::Arc<R> {
 }
 
 impl<R: InteractionRules + ?Sized> InteractionRules for std::rc::Rc<R> {
+    fn quiet_move_witness(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
+        (**self).quiet_move_witness(turn)
+    }
+
     fn summarize_choices(
         &self,
         turn: &TurnSession,

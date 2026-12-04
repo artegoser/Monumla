@@ -494,6 +494,80 @@ fn quiescence_sees_forced_tactical_reply_instead_of_standing_pat() {
     assert_eq!(tactical.score, Some(3));
     assert!(tactical.statistics.quiescence_nodes > 0);
 }
+
+#[test]
+fn stand_pat_bounds_skip_evaluation_only_with_a_quiet_witness() {
+    struct Bounded {
+        tree: Tree,
+        quiet_witness: bool,
+        evaluated_second: Cell<bool>,
+    }
+
+    impl SearchDomain for Bounded {
+        type Position = usize;
+        type Action = usize;
+        type Perspective = bool;
+        type Error = &'static str;
+
+        fn terminal_score(&self, p: &usize, v: bool) -> Result<Option<i32>, Self::Error> {
+            self.tree.terminal_score(p, v)
+        }
+        fn evaluate(&self, p: &usize, v: bool) -> Result<i32, Self::Error> {
+            if *p == 2 {
+                self.evaluated_second.set(true);
+            }
+            self.tree.evaluate(p, v)
+        }
+        fn role(&self, p: &usize, v: bool) -> Result<NodeRole, Self::Error> {
+            self.tree.role(p, v)
+        }
+        fn actions(&self, p: &usize) -> Result<Vec<usize>, Self::Error> {
+            self.tree.actions(p)
+        }
+        fn play(&self, p: &usize, a: &usize) -> Result<usize, Self::Error> {
+            self.tree.play(p, a)
+        }
+        fn allows_stand_pat(&self, _: &usize) -> Result<Option<bool>, Self::Error> {
+            Ok(Some(self.quiet_witness))
+        }
+        fn stand_pat_bound(
+            &self,
+            p: &usize,
+            perspective: bool,
+            role: NodeRole,
+            threshold: i32,
+        ) -> Result<Option<i32>, Self::Error> {
+            Ok(
+                (*p == 2 && perspective && role == NodeRole::Minimize && threshold >= 5)
+                    .then_some(5),
+            )
+        }
+    }
+
+    for quiet_witness in [true, false] {
+        let domain = Bounded {
+            tree: trap(),
+            quiet_witness,
+            evaluated_second: Cell::new(false),
+        };
+        let result = analyze(
+            &domain,
+            &0,
+            true,
+            SearchOptions {
+                limits: limits(1),
+                ..Default::default()
+            },
+            || false,
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(result.score, Some(9));
+        assert_eq!(result.best_action, Some(1));
+        assert_eq!(domain.evaluated_second.get(), !quiet_witness);
+    }
+}
+
 #[test]
 fn progress_reports_only_completed_depths_and_budgets_include_research_and_tactics() {
     let domain = Tactical(trap());

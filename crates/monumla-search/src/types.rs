@@ -72,6 +72,18 @@ pub trait SearchDomain {
     fn allows_stand_pat(&self, _position: &Self::Position) -> Result<Option<bool>, Self::Error> {
         Ok(None)
     }
+    /// A cheap evaluation bound that already meets the given cutoff threshold.
+    /// Maximizing nodes need a lower bound. Minimizing nodes need an upper bound.
+    fn stand_pat_bound(
+        &self,
+        _position: &Self::Position,
+        _perspective: Self::Perspective,
+        _role: NodeRole,
+        _threshold: i32,
+    ) -> Result<Option<i32>, Self::Error> {
+        Ok(None)
+    }
+
     fn quiescence(
         &self,
         _position: &Self::Position,

@@ -136,6 +136,34 @@ impl RuntimeDomain {
         {
             return Ok(score.clamp(-20_000, 20_000));
         }
+        let interaction = self.prepared(position)?;
+        let mut score = self.control_score(&interaction, position, perspective)?;
+        let choices = if let Some(summary) = interaction.summary()? {
+            summary.count
+        } else {
+            interaction.driver()?.interaction().choices.len()
+        };
+        let mobility = (choices.min(60) as i32).min(80);
+        let state = position.current();
+        score += if allied(state, active(state)?, perspective) {
+            mobility
+        } else {
+            -mobility
+        };
+        Ok(score.clamp(-20_000, 20_000))
+    }
+
+    pub(super) fn control_score(
+        &self,
+        interaction: &PreparedInteraction,
+        position: &GameTimeline,
+        perspective: PlayerId,
+    ) -> Result<i32, InteractionError> {
+        if let Some((player, score)) = interaction.control_score.get() {
+            if player == perspective {
+                return Ok(score);
+            }
+        }
         let state = position.current();
         let team = state
             .players
@@ -167,26 +195,15 @@ impl RuntimeDomain {
                 })
             })
         };
-        let mut score = match weighted_control(None) {
+        let score = match weighted_control(None) {
             Some(score) => score,
             None => {
                 self.learn(position)?;
                 weighted_control(Some(100)).expect("every feature has a default weight")
             }
         };
-        let interaction = self.prepared(position)?;
-        let choices = if let Some(summary) = interaction.summary()? {
-            summary.count
-        } else {
-            interaction.driver()?.interaction().choices.len()
-        };
-        let mobility = (choices.min(60) as i32).min(80);
-        score += if allied(active(state)?) {
-            mobility
-        } else {
-            -mobility
-        };
-        Ok(score.clamp(-20_000, 20_000))
+        interaction.control_score.set(Some((perspective, score)));
+        Ok(score)
     }
 }
 pub(super) type EntityFeatures = (monumla_core::EntityTypeId, u128);

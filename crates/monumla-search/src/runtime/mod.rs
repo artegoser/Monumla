@@ -10,7 +10,7 @@ use monumla_core::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    cell::OnceCell,
+    cell::{Cell, OnceCell},
     collections::{hash_map::DefaultHasher, HashMap, HashSet},
     hash::{Hash, Hasher},
     rc::Rc,
@@ -30,6 +30,7 @@ struct PreparedInteraction {
     driver: OnceCell<Driver>,
     tactical_driver: OnceCell<Option<Driver>>,
     summary: OnceCell<Option<ChoiceSummary>>,
+    control_score: Cell<Option<(PlayerId, i32)>>,
 }
 
 impl PreparedInteraction {
@@ -167,6 +168,7 @@ impl RuntimeDomain {
             driver: OnceCell::new(),
             tactical_driver: OnceCell::new(),
             summary: OnceCell::new(),
+            control_score: Cell::new(None),
         });
         let mut interactions = self.interactions.lock().unwrap();
         if interactions.len() >= 16 {
@@ -458,6 +460,11 @@ impl SearchDomain for RuntimeDomain {
         if interaction.rules.requires_response(&interaction.turn)? {
             return Ok(Some(false));
         }
+        if interaction.summary.get().is_none()
+            && interaction.rules.quiet_move_witness(&interaction.turn)?
+        {
+            return Ok(Some(true));
+        }
         if interaction
             .summary()?
             .is_some_and(|summary| summary.quiet_move)
@@ -494,6 +501,30 @@ impl SearchDomain for RuntimeDomain {
         }
         Ok(Some(witness))
     }
+
+    fn stand_pat_bound(
+        &self,
+        position: &GameTimeline,
+        perspective: PlayerId,
+        role: NodeRole,
+        threshold: i32,
+    ) -> Result<Option<i32>, Self::Error> {
+        if self.registry.has_position_score() {
+            return Ok(None);
+        }
+        let interaction = self.prepared(position)?;
+        // Mobility adds to the active side's control score. The control score
+        // by itself is a lower bound for that side and an upper bound against it.
+        let control = self
+            .control_score(&interaction, position, perspective)?
+            .clamp(-20_000, 20_000);
+        let cutoff = match role {
+            NodeRole::Maximize => control >= threshold,
+            NodeRole::Minimize => control <= threshold,
+        };
+        Ok(cutoff.then_some(control))
+    }
+
     fn quiescence(
         &self,
         position: &GameTimeline,

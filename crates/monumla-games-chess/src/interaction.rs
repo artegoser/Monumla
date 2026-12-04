@@ -288,6 +288,26 @@ impl ChessInteractionRules {
 }
 
 impl InteractionRules for ChessInteractionRules {
+    fn quiet_move_witness(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
+        if self.rules.game_rule_count() != 0 || !self.rules.has_standard_pieces() {
+            return Ok(false);
+        }
+        let history = self.history.as_ref().unwrap_or(History::empty());
+        let status = self.status(turn, history)?;
+        if status.outcome.is_some() || status.in_check || status.side_to_move.player() != turn.actor
+        {
+            return Ok(false);
+        }
+        self.rules
+            .has_quiet_move(
+                &turn.working,
+                self.history.as_ref(),
+                status.side_to_move,
+                &mut self.cache.borrow_mut().safety,
+            )
+            .map_err(Self::rule_error)
+    }
+
     fn summarize_choices(
         &self,
         turn: &TurnSession,
@@ -470,7 +490,7 @@ impl InteractionRules for ChessInteractionRules {
     }
 }
 
-fn is_tactical(kind: EntityTypeId, side: ChessSide, movement: &PseudoMove) -> bool {
+pub(crate) fn is_tactical(kind: EntityTypeId, side: ChessSide, movement: &PseudoMove) -> bool {
     movement.capture.is_some() || (kind == PAWN && movement.to.y == side.opponent().home_rank())
 }
 
