@@ -415,6 +415,7 @@ impl GameHandle {
             }
             Runtime::Chess(runtime) => {
                 let rules = runtime.rules.clone();
+                let identity = rules.clone();
                 let mut registry = monumla_core::RuleRegistry::new();
                 registry.register_outcome(rules.outcome_rule());
                 RuntimeDomain::new(registry, move |position| {
@@ -423,6 +424,7 @@ impl GameHandle {
                         position.history(),
                     )))
                 })
+                .with_search_identity(move |position| identity.capture_search_identity(position))
             }
             Runtime::Checkers(_) => RuntimeDomain::new(checkers_registry(), |_| {
                 Ok(Rc::new(CheckersInteractionRules))

@@ -5,8 +5,8 @@ use crate::{
     ChessError, ChessPieceContext, ChessRules, ChessSide, BISHOP, KING, KNIGHT, PAWN, ROOK,
 };
 use monumla_core::{
-    EntityTypeId, GameOutcome, GameState, History, OutcomeRule, PlayerId, Position, RuleContext,
-    RuleError, StateValue, TurnMemo, TurnRecord,
+    EntityTypeId, GameOutcome, GameState, GameTimeline, History, OutcomeRule, PlayerId, Position,
+    RuleContext, RuleError, StateValue, TurnMemo, TurnRecord,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -429,6 +429,34 @@ impl ChessRules {
         self.position_key_after(state, previous_chess_move(history))
     }
 
+    /// Provides a position identity immediately after a capture that establishes
+    /// a new minimum piece count. Future standard play can only remove pieces,
+    /// so all earlier positions are unreachable and cannot affect repetition.
+    pub fn capture_search_identity(&self, timeline: &GameTimeline) -> Option<u128> {
+        if !self.has_standard_pieces() || self.game_rule_count() != 0 {
+            return None;
+        }
+        let state = timeline.current();
+        let count = state.entities.len();
+        let mut records = timeline.history().turns_newest_first();
+        let latest = records.next()?;
+        if latest.before.entities.len() <= count
+            || !state.shares_snapshot(&latest.after)
+            || !turn_records_chess_move(latest)
+            || records.any(|turn| {
+                turn.before.entities.len() <= count || turn.after.entities.len() <= count
+            })
+        {
+            return None;
+        }
+        let key = self.recorded_key(latest).ok()?;
+        Some(monumla_core::fingerprint(&(
+            "chess.minimum_piece_count",
+            state.semantic_digest(),
+            &key.en_passant_targets,
+        )))
+    }
+
     pub fn repetition_count(
         &self,
         state: &GameState,
@@ -755,4 +783,30 @@ fn previous_chess_record(history: &History) -> Option<&Arc<TurnRecord>> {
 
 fn square_color(position: Position) -> bool {
     (position.x + position.y) % 2 == 0
+}
+
+#[cfg(test)]
+mod search_identity_tests {
+    use super::*;
+
+    #[test]
+    fn a_new_minimum_piece_count_makes_earlier_repetitions_unreachable() {
+        let rules = ChessRules::standard();
+        let load = |moves: &str| {
+            let pgn = format!(
+                "[SetUp \"1\"]\n[FEN \"1n2k1n1/p7/8/8/8/8/8/RN2K1N1 w - - 0 1\"]\n\n{moves} *"
+            );
+            rules.from_pgn(&pgn).unwrap().timeline
+        };
+        let first = "1. Nf3 Nf6 2. Nc3 Nc6";
+        let second = "1. Nc3 Nc6 2. Nf3 Nf6";
+        assert!(rules.capture_search_identity(&load(first)).is_none());
+        assert!(rules.capture_search_identity(&load(second)).is_none());
+        let a = load(&format!("{first} 3. Rxa7"));
+        let b = load(&format!("{second} 3. Rxa7"));
+        assert_eq!(a.current(), b.current());
+        assert_ne!(a.semantic_digest(), b.semantic_digest());
+        let key = rules.capture_search_identity(&a).unwrap();
+        assert_eq!(rules.capture_search_identity(&b), Some(key));
+    }
 }

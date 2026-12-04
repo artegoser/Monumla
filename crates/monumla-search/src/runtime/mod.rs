@@ -24,6 +24,7 @@ mod generation;
 use evaluation::{allied, entity_features, EntityFeatures};
 
 type Factory = dyn Fn(&GameTimeline) -> Result<Rc<dyn InteractionRules>, InteractionError>;
+type SearchIdentity = dyn Fn(&GameTimeline) -> Option<u128>;
 type Driver = InteractionDriver<Rc<dyn InteractionRules>>;
 
 struct PreparedInteraction {
@@ -111,6 +112,7 @@ impl std::fmt::Debug for RuntimeAction {
 pub struct RuntimeDomain {
     registry: RuleRegistry,
     factory: Rc<Factory>,
+    search_identity: Option<Rc<SearchIdentity>>,
     interactions: RefCell<HashMap<u128, Rc<PreparedInteraction>, RandomState>>,
     outcomes: RefCell<HashMap<u128, Option<GameOutcome>, RandomState>>,
     cache: RefCell<HashMap<u128, Vec<RuntimeAction>, RandomState>>,
@@ -126,6 +128,7 @@ impl RuntimeDomain {
         Self {
             registry,
             factory: Rc::new(factory),
+            search_identity: None,
             interactions: RefCell::default(),
             outcomes: RefCell::default(),
             cache: RefCell::default(),
@@ -133,6 +136,17 @@ impl RuntimeDomain {
             information_memory: std::cell::RefCell::new(crate::InformationMemory::new()),
         }
     }
+
+    /// Supplies a ruleset identity for positions with equivalent future play.
+    /// Returning `None` uses the ordinary state and complete history identity.
+    pub fn with_search_identity(
+        mut self,
+        identity: impl Fn(&GameTimeline) -> Option<u128> + 'static,
+    ) -> Self {
+        self.search_identity = Some(Rc::new(identity));
+        self
+    }
+
     pub fn outcome(
         &self,
         position: &GameTimeline,
@@ -376,7 +390,10 @@ impl SearchDomain for RuntimeDomain {
         Ok(child)
     }
     fn position_key(&self, position: &GameTimeline) -> Option<u128> {
-        Some(position.semantic_digest())
+        self.search_identity
+            .as_ref()
+            .and_then(|identity| identity(position))
+            .or_else(|| Some(position.semantic_digest()))
     }
     fn first_action(&self, position: &GameTimeline) -> Result<Option<RuntimeAction>, Self::Error> {
         if let Some(actions) = self.cache.borrow().get(&position.semantic_digest()) {
