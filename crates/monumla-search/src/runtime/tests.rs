@@ -253,6 +253,87 @@ fn a_losing_declaration_is_not_a_quiet_witness_for_forced_captures() {
     assert_eq!(domain.allows_stand_pat(&position).unwrap(), Some(false));
 }
 
+#[test]
+fn direct_moves_are_ordered_before_their_rules_execute() {
+    use monumla_core::{ChoiceKind, EntityId};
+    struct Moves {
+        calls: Rc<std::cell::Cell<usize>>,
+        deferred: bool,
+    }
+    impl InteractionRules for Moves {
+        fn choices(
+            &self,
+            _: &TurnSession,
+            _: &StateMap,
+        ) -> Result<Vec<ChoiceSpec>, InteractionError> {
+            let mut quiet = ChoiceSpec::position(Position::new(1, 0));
+            let mut capture = ChoiceSpec::position(Position::new(1, 1));
+            if self.deferred {
+                quiet = quiet.with_direct_move(EntityId::new(1), None);
+                capture = capture.with_direct_move(EntityId::new(1), Some(EntityId::new(2)));
+            }
+            Ok(vec![quiet, capture])
+        }
+
+        fn apply_choice(
+            &self,
+            turn: &mut TurnSession,
+            _: &mut StateMap,
+            choice: &Choice,
+        ) -> Result<InteractionFlow, InteractionError> {
+            self.calls.set(self.calls.get() + 1);
+            let ChoiceKind::SelectPosition { position } = choice.kind else {
+                unreachable!()
+            };
+            turn.apply_step(RecordedAction::new("move"), |state| {
+                if let Some(target) = state.entity_at(position)? {
+                    state.remove_entity(target.id)?;
+                }
+                state.move_entity(EntityId::new(1), position)?;
+                state.set_active_players(vec![PlayerId::new(2)])
+            })?;
+            Ok(InteractionFlow::FinishTurn)
+        }
+    }
+    let (_, position, calls) = witness_game(true);
+    let make = |deferred| {
+        let calls = calls.clone();
+        RuntimeDomain::new(RuleRegistry::new(), move |_| {
+            Ok(Rc::new(Moves {
+                calls: calls.clone(),
+                deferred,
+            }))
+        })
+    };
+    let deferred = make(true);
+    assert_eq!(deferred.allows_stand_pat(&position).unwrap(), Some(true));
+    let actions = deferred.actions(&position).unwrap();
+    assert_eq!(calls.get(), 0);
+
+    let eager = make(false);
+    let reference = eager.actions(&position).unwrap();
+    assert_eq!(actions, reference);
+    for (action, ordinary) in actions.iter().zip(&reference) {
+        assert_eq!(
+            deferred.action_priority(&position, action),
+            eager.action_priority(&position, ordinary)
+        );
+        assert_eq!(
+            deferred.can_reduce(&position, action),
+            eager.can_reduce(&position, ordinary)
+        );
+        assert_eq!(
+            deferred.play(&position, action).unwrap(),
+            eager.play(&position, ordinary).unwrap()
+        );
+    }
+    assert_eq!(calls.get(), 4);
+    assert_eq!(
+        deferred.quiescence(&position).unwrap().unwrap().actions,
+        [actions[1].clone()]
+    );
+}
+
 // Two routes can record identical metadata while producing different states;
 // aliases can also produce the same state. Deduplicate only the latter.
 struct Aliases;

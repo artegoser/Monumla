@@ -4,9 +4,9 @@
 //! estimates and hidden-information constraints are ordinary ruleset knowledge.
 use crate::{fingerprint, NodeRole, Quiescence, SearchDomain};
 use monumla_core::{
-    ChoiceInput, GameOutcome, GameState, GameTimeline, InteractionDriver, InteractionError,
-    InteractionRules, PlayerId, Position, RuleContext, RuleRegistry, StateChange, TurnInput,
-    TurnSession,
+    ChoiceInput, DirectMove, GameOutcome, GameState, GameTimeline, InteractionDriver,
+    InteractionError, InteractionRules, PlayerId, Position, RuleContext, RuleRegistry, StateChange,
+    TurnInput, TurnSession,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -29,6 +29,8 @@ pub struct RuntimeAction {
     #[serde(skip)]
     turn: Option<Arc<TurnSession>>,
     #[serde(skip)]
+    direct_move: Option<DirectMove>,
+    #[serde(skip)]
     position_key: Option<u128>,
 }
 impl RuntimeAction {
@@ -36,6 +38,7 @@ impl RuntimeAction {
         Self {
             input,
             turn: None,
+            direct_move: None,
             position_key: None,
         }
     }
@@ -179,6 +182,9 @@ impl RuntimeDomain {
         Ok(path)
     }
     fn tactical(action: &RuntimeAction) -> bool {
+        if let Some(movement) = action.direct_move {
+            return movement.removed.is_some();
+        }
         action.turn.as_ref().is_some_and(|turn| {
             turn.steps
                 .iter()
@@ -297,7 +303,34 @@ impl SearchDomain for RuntimeDomain {
         action.input.hash(&mut hasher);
         Some(hasher.finish())
     }
-    fn action_priority(&self, _position: &GameTimeline, action: &RuntimeAction) -> i32 {
+    fn action_priority(&self, position: &GameTimeline, action: &RuntimeAction) -> i32 {
+        if let Some(movement) = action.direct_move {
+            let before = position.current();
+            let Some(victim) = movement.removed.and_then(|id| before.entities.get(&id)) else {
+                return 0;
+            };
+            let weights = self.weights.lock().unwrap();
+            let utility = |entity| {
+                weights
+                    .get(&entity_features(entity))
+                    .copied()
+                    .unwrap_or(100)
+            };
+            let gain = utility(victim);
+            let gain = if position
+                .current()
+                .turn
+                .active_players
+                .first()
+                .is_some_and(|actor| allied(before, victim.controller, *actor))
+            {
+                -gain
+            } else {
+                gain
+            };
+            let cost = before.entities.get(&movement.entity).map_or(0, utility);
+            return gain * 16 - cost;
+        }
         action.turn.as_ref().map_or(0, |turn| {
             let weights = self.weights.lock().unwrap();
             let utility = |entity: &monumla_core::EntityState| {
@@ -337,11 +370,12 @@ impl SearchDomain for RuntimeDomain {
     }
     fn can_reduce(&self, _position: &GameTimeline, action: &RuntimeAction) -> bool {
         !Self::tactical(action)
-            && action.turn.as_ref().is_some_and(|turn| {
-                turn.steps.len() == 1
-                    && !turn.working.turn.active_players.contains(&turn.actor)
-                    && turn.before.entities != turn.working.entities
-            })
+            && (action.direct_move.is_some()
+                || action.turn.as_ref().is_some_and(|turn| {
+                    turn.steps.len() == 1
+                        && !turn.working.turn.active_players.contains(&turn.actor)
+                        && turn.before.entities != turn.working.entities
+                }))
     }
     fn allows_stand_pat(&self, position: &GameTimeline) -> Result<Option<bool>, Self::Error> {
         if self.driver(position)?.requires_response()? {
@@ -443,11 +477,7 @@ fn active(state: &GameState) -> Result<PlayerId, InteractionError> {
 
 impl From<TurnInput> for RuntimeAction {
     fn from(input: TurnInput) -> Self {
-        Self {
-            input,
-            turn: None,
-            position_key: None,
-        }
+        Self::from_input(input)
     }
 }
 

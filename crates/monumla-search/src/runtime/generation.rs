@@ -48,6 +48,21 @@ impl RuntimeDomain {
                 if choice.purpose == monumla_core::ChoicePurpose::Presentation {
                     continue;
                 }
+                if path.is_empty() {
+                    if let Some(movement) = choice.direct_move {
+                        if !finish(RuntimeAction {
+                            input: TurnInput {
+                                choices: vec![ChoiceInput::from(choice)],
+                            },
+                            position_key: Some(key),
+                            turn: None,
+                            direct_move: Some(movement),
+                        })? {
+                            return Ok(());
+                        }
+                        continue;
+                    }
+                }
                 let mut child = driver.clone();
                 let mut choices = path.clone();
                 choices.push(ChoiceInput::from(choice));
@@ -85,6 +100,7 @@ impl RuntimeDomain {
                         input: TurnInput { choices },
                         position_key: Some(key),
                         turn: Some(turn),
+                        direct_move: None,
                     })? {
                         return Ok(());
                     }
@@ -100,6 +116,9 @@ impl RuntimeDomain {
         position: &GameTimeline,
         action: &RuntimeAction,
     ) -> Result<bool, InteractionError> {
+        if action.direct_move.is_some() {
+            return Ok(false);
+        }
         let turn = action
             .turn
             .as_ref()

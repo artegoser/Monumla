@@ -220,6 +220,23 @@ impl InteractionRules for ChessInteractionRules {
                 }
 
                 let mut choice = ChoiceSpec::position(movement.to);
+                if self.rules.game_rule_count() == 0
+                    && local_continuations.is_empty()
+                    && entity.owner == entity.controller
+                    && entity.controller == turn.actor
+                    && matches!(
+                        entity.entity_type,
+                        crate::PAWN
+                            | crate::KNIGHT
+                            | crate::BISHOP
+                            | crate::ROOK
+                            | crate::QUEEN
+                            | crate::KING
+                    )
+                    && !matches!(movement.kind, crate::ChessMoveKind::Castle { .. })
+                {
+                    choice = choice.with_direct_move(entity.id, movement.capture);
+                }
                 choice.data.insert("actor", u64::from(entity.id.get()));
                 if let Some(capture) = movement.capture {
                     choice.data.insert("capture", u64::from(capture.get()));

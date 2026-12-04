@@ -30,8 +30,18 @@ pub enum ChoicePurpose {
     Presentation,
 }
 
+/// Effects of an ordinary one-step move that ends the turn and transfers
+/// control. This lets a caller order legal choices before executing them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DirectMove {
+    pub entity: EntityId,
+    pub removed: Option<EntityId>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ChoiceSpec {
+    #[serde(skip)]
+    pub direct_move: Option<DirectMove>,
     #[serde(default)]
     pub purpose: ChoicePurpose,
     #[serde(default)]
@@ -45,6 +55,7 @@ pub struct ChoiceSpec {
 impl ChoiceSpec {
     pub fn new(kind: ChoiceKind) -> Self {
         Self {
+            direct_move: None,
             kind,
             purpose: ChoicePurpose::Action,
             preview: Vec::new(),
@@ -56,6 +67,15 @@ impl ChoiceSpec {
 
     pub fn for_presentation(mut self) -> Self {
         self.purpose = ChoicePurpose::Presentation;
+        self
+    }
+
+    /// Marks a move with a unique recorded outcome. The ordinary choice must
+    /// complete one state-changing step with only the declared entity move and
+    /// optional removal, and advance play to a different actor. Resolution
+    /// still runs through `apply_choice` when the action is selected.
+    pub fn with_direct_move(mut self, entity: EntityId, removed: Option<EntityId>) -> Self {
+        self.direct_move = Some(DirectMove { entity, removed });
         self
     }
 
@@ -108,6 +128,8 @@ impl From<&ChoiceSpec> for ChoiceInput {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Choice {
+    #[serde(skip)]
+    pub direct_move: Option<DirectMove>,
     #[serde(default)]
     pub purpose: ChoicePurpose,
     #[serde(default)]
@@ -163,6 +185,7 @@ impl ChoiceIssuer {
             .map(|spec| {
                 self.next_choice_id = self.next_choice_id.wrapping_add(1).max(1);
                 Choice {
+                    direct_move: spec.direct_move,
                     id: ChoiceId::new(self.next_choice_id),
                     kind: spec.kind,
                     purpose: spec.purpose,
