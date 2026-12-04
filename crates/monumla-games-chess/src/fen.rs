@@ -442,7 +442,7 @@ fn serialize_castling(rights: u8) -> String {
 }
 
 fn fen_en_passant_target(state: &GameState, history: &History) -> Option<Position> {
-    let previous = history.turns().iter().rev().find(|turn| {
+    let previous = history.turns_newest_first().find(|turn| {
         turn.steps
             .iter()
             .any(|step| step.action.kind == "chess_move")

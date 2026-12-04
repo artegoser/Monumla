@@ -444,21 +444,23 @@ impl ChessRules {
             return Ok(1);
         }
 
-        let turns = history.turns();
         let mut count = 0;
-        if let Some(first) = turns.first() {
+        if let Some(first) = history.first_turn() {
             if self.initial_key(first)? == target {
                 count += 1;
             }
         }
-        for turn in turns.iter().filter(|turn| turn_records_chess_move(turn)) {
+        for turn in history
+            .turns_newest_first()
+            .filter(|turn| turn_records_chess_move(turn))
+        {
             if self.recorded_key(turn)? == target {
                 count += 1;
             }
         }
         let current_is_recorded = if let Some(previous) = last {
             self.recorded_key(previous)? == target
-        } else if let Some(first) = turns.first() {
+        } else if let Some(first) = history.first_turn() {
             // A terminal metadata turn may exist before any real chess move (for
             // example a PGN declared result). It does not make the unchanged
             // initial position occur a second time.
@@ -484,15 +486,14 @@ impl ChessRules {
         }
         let side = self.side_to_move(state)?.opponent().player();
         let mut seen = std::collections::BTreeSet::new();
-        if let Some(first) = history.turns().first() {
+        if let Some(first) = history.first_turn() {
             let key = self.initial_key(first)?;
             if key.side_to_move == side {
                 seen.insert(key);
             }
         }
         for turn in history
-            .turns()
-            .iter()
+            .turns_newest_first()
             .filter(|t| turn_records_chess_move(t))
         {
             if self.side_to_move(&turn.after)?.player() != side {
@@ -748,9 +749,7 @@ fn previous_chess_move(history: &History) -> Option<&TurnRecord> {
 
 fn previous_chess_record(history: &History) -> Option<&Arc<TurnRecord>> {
     history
-        .turns()
-        .iter()
-        .rev()
+        .turns_newest_first()
         .find(|turn| turn_records_chess_move(turn))
 }
 

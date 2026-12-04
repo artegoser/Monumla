@@ -156,8 +156,7 @@ impl OutcomeRule for CheckersOutcomeRule {
             let current = position(state);
             // Every before-state is a distinct previous boundary; current is counted once.
             let repetitions = history
-                .turns()
-                .iter()
+                .turns_newest_first()
                 .filter(|turn| {
                     turn.before.turn.active_players == state.turn.active_players
                         && position(&turn.before) == current

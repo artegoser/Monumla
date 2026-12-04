@@ -95,18 +95,73 @@ impl<T> TurnMemo<T> {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Default)]
 pub struct History {
-    turns: Arc<Vec<Arc<TurnRecord>>>,
-    #[serde(skip)]
+    last: Option<Arc<HistoryEntry>>,
+    first: Option<Arc<TurnRecord>>,
+    len: usize,
+    // Keep materialized views on live handles, so a long log does not retain
+    // a separate chronological vector for each of its historical prefixes.
+    turns: OnceLock<Arc<Vec<Arc<TurnRecord>>>>,
+}
+
+struct HistoryEntry {
+    turn: Arc<TurnRecord>,
+    previous: Option<Arc<HistoryEntry>>,
     digest: OnceLock<u128>,
-    #[serde(skip)]
-    digest_prefix: Option<(usize, u128)>,
+}
+
+impl Drop for HistoryEntry {
+    fn drop(&mut self) {
+        // Release a uniquely owned prefix iteratively, even for long imported logs.
+        let mut previous = self.previous.take();
+        while let Some(entry) = previous {
+            let Some(mut entry) = Arc::into_inner(entry) else {
+                break;
+            };
+            previous = entry.previous.take();
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename = "History")]
+struct HistoryWire<T> {
+    turns: T,
+}
+
+impl Serialize for History {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        HistoryWire {
+            turns: self.turns(),
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for History {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let wire = HistoryWire::<Vec<Arc<TurnRecord>>>::deserialize(deserializer)?;
+        let mut history = Self::default();
+        for turn in wire.turns {
+            history.push(turn);
+        }
+        Ok(history)
+    }
+}
+
+impl std::fmt::Debug for History {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("History")
+            .field("turns", &self.turns())
+            .finish()
+    }
 }
 
 impl PartialEq for History {
     fn eq(&self, other: &Self) -> bool {
-        self.turns == other.turns
+        self.len == other.len && self.turns_newest_first().eq(other.turns_newest_first())
     }
 }
 
@@ -118,38 +173,63 @@ impl History {
 
     /// True when both histories share the same immutable log.
     pub fn shares_records(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.turns, &other.turns) || (self.is_empty() && other.is_empty())
+        match (&self.last, &other.last) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        }
     }
 
+    /// Borrows a chronological view of the log, gathering it on first use.
     pub fn turns(&self) -> &[Arc<TurnRecord>] {
-        &self.turns
+        if self.is_empty() {
+            return &[];
+        }
+        self.turns.get_or_init(|| {
+            let mut turns = Vec::with_capacity(self.len);
+            turns.extend(self.turns_newest_first().cloned());
+            turns.reverse();
+            Arc::new(turns)
+        })
+    }
+
+    pub fn first_turn(&self) -> Option<&Arc<TurnRecord>> {
+        self.first.as_ref()
+    }
+
+    /// Visits the most recent records first without gathering a slice.
+    pub fn turns_newest_first(&self) -> impl Iterator<Item = &Arc<TurnRecord>> {
+        std::iter::successors(self.last.as_deref(), |entry| entry.previous.as_deref())
+            .map(|entry| &entry.turn)
     }
 
     pub fn len(&self) -> usize {
-        self.turns.len()
+        self.len
     }
 
     pub fn is_empty(&self) -> bool {
-        self.turns.is_empty()
+        self.last.is_none()
     }
 
     pub fn previous_turn(&self) -> Option<&TurnRecord> {
-        self.turns.last().map(AsRef::as_ref)
+        self.last.as_ref().map(|entry| entry.turn.as_ref())
     }
 
     pub fn last_step(&self) -> Option<&StepRecord> {
-        self.turns.last().and_then(|turn| turn.steps.last())
+        self.previous_turn()?.steps.last()
     }
 
     /// Returns a state at a committed turn boundary.
-    ///
     /// Boundary `0` is the state before the first recorded turn. Boundary `n`
     /// is the state after turn `n - 1`.
     pub fn state_at_turn_boundary(&self, boundary: usize) -> Option<&GameState> {
         if boundary == 0 {
-            return self.turns.first().map(|turn| &turn.before);
+            return self.first_turn().map(|turn| &turn.before);
         }
-        self.turns.get(boundary - 1).map(|turn| &turn.after)
+        if boundary == self.len {
+            return self.previous_turn().map(|turn| &turn.after);
+        }
+        self.turns().get(boundary - 1).map(|turn| &turn.after)
     }
 
     pub fn entity_at_turn_boundary(
@@ -166,7 +246,7 @@ impl History {
     /// candidate completed turn without mutating the real game timeline.
     pub fn with_appended(&self, turn: impl Into<Arc<TurnRecord>>) -> Result<Self, CoreError> {
         let turn = turn.into();
-        if let Some(previous) = self.turns.last() {
+        if let Some(previous) = self.previous_turn() {
             if previous.after != turn.before {
                 return Err(CoreError::TurnStateMismatch);
             }
@@ -177,36 +257,60 @@ impl History {
     }
 
     fn digest(&self) -> u128 {
-        *self.digest.get_or_init(|| {
-            let (len, prefix) = self.digest_prefix.unwrap_or_default();
-            self.turns[len..]
-                .iter()
-                .fold(prefix, |prefix, turn| append_digest(prefix, turn))
+        let Some(last) = &self.last else {
+            return 0;
+        };
+        *last.digest.get_or_init(|| {
+            let mut previous = last.previous.as_deref();
+            let prefix = match previous {
+                None => 0,
+                Some(entry) if entry.digest.get().is_some() => *entry.digest.get().unwrap(),
+                Some(_) => {
+                    let mut pending = Vec::new();
+                    let mut prefix = 0;
+                    while let Some(entry) = previous {
+                        if let Some(digest) = entry.digest.get() {
+                            prefix = *digest;
+                            break;
+                        }
+                        pending.push(entry);
+                        previous = entry.previous.as_deref();
+                    }
+                    for entry in pending.into_iter().rev() {
+                        prefix = *entry
+                            .digest
+                            .get_or_init(|| append_digest(prefix, &entry.turn));
+                    }
+                    prefix
+                }
+            };
+            append_digest(prefix, &last.turn)
         })
     }
 
     fn push(&mut self, turn: impl Into<Arc<TurnRecord>>) {
-        if let Some(prefix) = self.digest.take() {
-            // Some callers only visit a candidate state (for example during
-            // sampling). Hash its new records only when identity is requested.
-            self.digest_prefix = Some((self.turns.len(), prefix));
+        let turn = turn.into();
+        self.turns.take();
+        if self.last.is_none() {
+            self.first = Some(turn.clone());
         }
-        Arc::make_mut(&mut self.turns).push(turn.into());
+        self.last = Some(Arc::new(HistoryEntry {
+            turn,
+            previous: self.last.take(),
+            digest: OnceLock::new(),
+        }));
+        self.len += 1;
     }
 
     fn pop(&mut self) -> Option<Arc<TurnRecord>> {
-        self.digest.take();
-        if self.turns.is_empty() {
-            return None;
+        let entry = self.last.take()?;
+        self.turns.take();
+        self.last = entry.previous.clone();
+        self.len -= 1;
+        if self.last.is_none() {
+            self.first = None;
         }
-        let turn = Arc::make_mut(&mut self.turns).pop()?;
-        if self
-            .digest_prefix
-            .is_some_and(|(len, _)| len > self.turns.len())
-        {
-            self.digest_prefix = None;
-        }
-        Some(turn)
+        Some(entry.turn.clone())
     }
 }
 
@@ -580,18 +684,64 @@ mod digest_tests {
             .unwrap();
             cached.commit_turn(turn).unwrap();
 
-            let mut uncached = cached.clone();
-            uncached.history.digest.take();
-            uncached.history.digest_prefix = None;
-            uncached.digest.take();
-            assert_eq!(cached.semantic_digest(), uncached.semantic_digest());
+            assert_cold_history(&cached);
         }
 
         for _ in 0..4 {
             cached.undo().unwrap();
         }
-        let mut uncached = cached.clone();
-        uncached.history.digest_prefix = None;
-        assert_eq!(cached.semantic_digest(), uncached.semantic_digest());
+        assert_cold_history(&cached);
+    }
+
+    fn assert_cold_history(timeline: &GameTimeline) {
+        let mut uncached = timeline.clone();
+        uncached.history = History::default();
+        uncached.digest.take();
+        for turn in timeline.history.turns() {
+            uncached.history.push(turn.clone());
+        }
+        assert_eq!(timeline.semantic_digest(), uncached.semantic_digest());
+        assert_eq!(timeline.history, uncached.history);
+    }
+
+    #[test]
+    fn branches_share_their_prefix_and_preserve_turn_order() {
+        let player = PlayerId::new(1);
+        let mut state = GameState::new(1, 1).unwrap();
+        state.add_player(crate::PlayerState::new(player)).unwrap();
+        let mut branch = GameTimeline::new(state).unwrap();
+        let append = |timeline: &mut GameTimeline, name| {
+            let mut session = timeline.begin_turn(player).unwrap();
+            session
+                .apply_step(RecordedAction::new(name), |_| Ok(()))
+                .unwrap();
+            timeline.commit_turn(session).unwrap();
+        };
+        append(&mut branch, "first");
+        append(&mut branch, "second");
+        let original = branch.clone();
+        append(&mut branch, "third");
+
+        assert_eq!(branch.history.turns().len(), 3);
+        assert!(Arc::ptr_eq(
+            original.history.first_turn().unwrap(),
+            branch.history.first_turn().unwrap()
+        ));
+        {
+            let mut newest = branch.history.turns_newest_first();
+            assert_eq!(newest.next().unwrap().steps[0].action.kind, "third");
+            assert!(Arc::ptr_eq(
+                newest.next().unwrap(),
+                &original.history.turns()[1]
+            ));
+            assert!(Arc::ptr_eq(
+                newest.next().unwrap(),
+                &original.history.turns()[0]
+            ));
+        }
+        branch.undo().unwrap();
+        assert!(original.history.shares_records(&branch.history));
+        branch.redo().unwrap();
+        assert_eq!(branch.history.turns().len(), 3);
     }
 }
