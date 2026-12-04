@@ -148,6 +148,13 @@ pub struct ChessRules {
     pub(crate) repetition: Arc<crate::outcome::RepetitionMemo>,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct KingSafety {
+    pub(crate) side: ChessSide,
+    pub(crate) square: Position,
+    pub(crate) in_check: bool,
+}
+
 impl ChessRules {
     pub fn standard() -> Self {
         let mut rules = Self {
@@ -332,9 +339,20 @@ impl ChessRules {
     }
 
     pub fn in_check(&self, state: &GameState, side: ChessSide) -> Result<bool, ChessError> {
-        let king = self.king(state, side)?;
-        let king_square = state.entity(king)?.position;
-        self.is_square_attacked(state, side.opponent(), king_square)
+        Ok(self.king_safety(state, side)?.in_check)
+    }
+
+    pub(crate) fn king_safety(
+        &self,
+        state: &GameState,
+        side: ChessSide,
+    ) -> Result<KingSafety, ChessError> {
+        let square = state.entity(self.king(state, side)?)?.position;
+        Ok(KingSafety {
+            side,
+            square,
+            in_check: self.is_square_attacked(state, side.opponent(), square)?,
+        })
     }
 
     pub fn legal_moves(
@@ -351,8 +369,18 @@ impl ChessRules {
         history: Option<&History>,
         entity: EntityId,
     ) -> Result<Vec<PseudoMove>, ChessError> {
+        self.legal_moves_with_safety(state, history, entity, &mut None)
+    }
+
+    pub(crate) fn legal_moves_with_safety(
+        &self,
+        state: &GameState,
+        history: Option<&History>,
+        entity: EntityId,
+        safety: &mut Option<KingSafety>,
+    ) -> Result<Vec<PseudoMove>, ChessError> {
         let mut legal = Vec::new();
-        self.visit_legal_moves(state, history, entity, |movement| {
+        self.visit_legal_moves(state, history, entity, safety, |movement| {
             legal.push(movement);
             true
         })?;
@@ -365,6 +393,7 @@ impl ChessRules {
         state: &GameState,
         history: Option<&History>,
         entity: EntityId,
+        safety: &mut Option<KingSafety>,
         mut visit: impl FnMut(PseudoMove) -> bool,
     ) -> Result<bool, ChessError> {
         let actor = state.entity(entity)?;
@@ -372,13 +401,32 @@ impl ChessRules {
             ChessSide::from_player(actor.owner).ok_or(ChessError::UnknownSide(actor.owner))?;
         let moves = self.pseudo_moves_with_history(state, history, entity)?;
         let standard = self.pieces.len() == 6;
-        let normal_moves_safe = if standard && actor.entity_type != KING && !moves.is_empty() {
-            let king = state.entity(self.king(state, side)?)?.position;
-            !self.could_uncover_check(state, side, king, actor.position)?
-                && !self.is_square_attacked(state, side.opponent(), king)?
-        } else {
-            false
-        };
+        let (fixed_king, normal_moves_safe) =
+            if standard && actor.entity_type != KING && !moves.is_empty() {
+                let cached = safety.filter(|assessment| assessment.side == side);
+                let square = match cached {
+                    Some(assessment) => assessment.square,
+                    None => state.entity(self.king(state, side)?)?.position,
+                };
+                let safe = if cached.is_some_and(|assessment| assessment.in_check)
+                    || self.could_uncover_check(state, side, square, actor.position)?
+                {
+                    false
+                } else if cached.is_some() {
+                    true
+                } else {
+                    let in_check = self.is_square_attacked(state, side.opponent(), square)?;
+                    *safety = Some(KingSafety {
+                        side,
+                        square,
+                        in_check,
+                    });
+                    !in_check
+                };
+                (Some(square), safe)
+            } else {
+                (None, false)
+            };
         let mut found = false;
         let mut scratch = state.clone();
         for movement in moves {
@@ -393,7 +441,11 @@ impl ChessRules {
                 false
             } else if standard && !matches!(movement.kind, ChessMoveKind::Castle { .. }) {
                 scratch.inspect_move(entity, movement.to, movement.capture, |after| {
-                    self.in_check(after, side)
+                    if let Some(square) = fixed_king {
+                        self.is_square_attacked(after, side.opponent(), square)
+                    } else {
+                        self.in_check(after, side)
+                    }
                 })?
             } else {
                 let mut candidate = state.clone();
@@ -443,9 +495,10 @@ impl ChessRules {
         state: &GameState,
         history: Option<&History>,
         side: ChessSide,
+        safety: &mut Option<KingSafety>,
     ) -> Result<bool, ChessError> {
         for entity in state.entities.values().filter(|e| e.owner == side.player()) {
-            if self.visit_legal_moves(state, history, entity.id, |_| false)? {
+            if self.visit_legal_moves(state, history, entity.id, safety, |_| false)? {
                 return Ok(true);
             }
         }
@@ -467,12 +520,16 @@ impl ChessRules {
         side: ChessSide,
     ) -> Result<Vec<PseudoMove>, ChessError> {
         let mut legal = Vec::new();
+        let mut safety = None;
         for entity in state
             .entities
             .values()
             .filter(|entity| entity.owner == side.player())
         {
-            legal.extend(self.legal_moves_with_history(state, history, entity.id)?);
+            self.visit_legal_moves(state, history, entity.id, &mut safety, |movement| {
+                legal.push(movement);
+                true
+            })?;
         }
         Ok(legal)
     }

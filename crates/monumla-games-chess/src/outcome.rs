@@ -159,8 +159,19 @@ impl ChessRules {
     }
 
     pub fn status(&self, state: &GameState, history: &History) -> Result<ChessStatus, ChessError> {
+        self.status_with_safety(state, history, &mut None)
+    }
+
+    pub(crate) fn status_with_safety(
+        &self,
+        state: &GameState,
+        history: &History,
+        safety: &mut Option<crate::game::KingSafety>,
+    ) -> Result<ChessStatus, ChessError> {
         let side = self.side_to_move(state)?;
-        let in_check = self.in_check(state, side)?;
+        let assessment = self.king_safety(state, side)?;
+        *safety = Some(assessment);
+        let in_check = assessment.in_check;
         let halfmove_clock = self.halfmove_clock(state);
         let repetition_count = self.repetition_count(state, history)?;
 
@@ -177,7 +188,7 @@ impl ChessRules {
             });
         }
 
-        let legal = self.has_legal_move(state, Some(history), side)?;
+        let legal = self.has_legal_move(state, Some(history), side, safety)?;
         let outcome = if !legal {
             if in_check {
                 Some(ChessOutcome::Checkmate {

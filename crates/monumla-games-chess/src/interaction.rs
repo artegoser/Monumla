@@ -13,6 +13,7 @@ use std::{
 struct InteractionCache {
     state: Option<monumla_core::GameState>,
     status: Option<crate::ChessStatus>,
+    safety: Option<crate::game::KingSafety>,
     moves: BTreeMap<EntityId, Vec<PseudoMove>>,
 }
 
@@ -100,7 +101,12 @@ impl ChessInteractionRules {
         }
         let moves = self
             .rules
-            .legal_moves_with_history(&turn.working, self.history.as_ref(), entity)
+            .legal_moves_with_safety(
+                &turn.working,
+                self.history.as_ref(),
+                entity,
+                &mut self.cache.borrow_mut().safety,
+            )
             .map_err(Self::rule_error)?;
         self.cache.borrow_mut().moves.insert(entity, moves);
         Ok(Ref::map(self.cache.borrow(), |cache| {
@@ -134,7 +140,7 @@ impl ChessInteractionRules {
         }
         let status = self
             .rules
-            .status(&turn.working, history)
+            .status_with_safety(&turn.working, history, &mut self.cache.borrow_mut().safety)
             .map_err(Self::rule_error)?;
         self.cache.borrow_mut().status = Some(status.clone());
         Ok(status)
