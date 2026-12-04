@@ -313,3 +313,47 @@ The fixed-work comparison, Stockfish report and paired matches are saved under `
 `12d7c8e` retains ordinary choice preparation while search explores sibling moves. Compared with `b77418e`, all four fixed-depth chess fixtures preserved nodes, scores and lines and ran 1.08–1.10× as fast. The rook ending's 10,000-node profile fell from 420.0 million to 399.0 million instructions. The latest one-thread Stockfish run measured 10.02–22.04% across the six positions, with 170,561 NPS in the rook ending. The 50% threshold remains open.
 
 Verification covered the release workspace, Clippy, the three slow perft tests, 15 unchanged protocol position keys, the production build, Svelte diagnostics, 70 browser search tests and 10 server tests. Raw measurements are under `target/monumla-bench/chess-throughput-dec/` with the prefixes `shared-compact-turns`, `shared-inline-player` and `shared-action-context`.
+
+## Shared runtime benchmark update (2026-12-05)
+
+[The complete matrix](latest-matrix.json) and [comparison chart](performance.png)
+compare `b07f0a4` with `90e5358` on all 15 native and 15 WASM cases. The
+comparison uses the shipped release profiles for both revisions, including
+ThinLTO in the candidate. Each binary warmed up for at least five runs and
+1,000 ms of search before nine alternating measured repetitions. Native ran
+on CPU 5 and WASM on CPU 4 of the same Ryzen 7 5800X.
+
+The three depth-three chess cases finished **22.30–25.48× faster in native**
+and **16.67–19.12× faster in WASM**. Scores, lines, and completed and
+selective depths matched. Node counts changed, as they did in the international
+checkers and solved tic-tac-toe cases. The other ten cases in each runtime
+preserved work and answers. All ten native cases and nine WASM cases had
+non-overlapping gains, including the three Go cases and all three Battleship
+cases in each runtime. WASM 5×5 tic-tac-toe had overlapping timing ranges.
+
+[The fixed-work history](performance-history.png) and [its journal](performance.json)
+include these 19 observations and ten backfilled gains from the December
+Battleship and chess rule changes above. Each comparison has its own measured
+baseline. Raw reports and the frozen candidate are under
+`target/monumla-bench/chess-publish-dec/`.
+
+At completed depth seven, the capture barrier in `90e5358` reduced central
+knights from 333,493 to 300,775 nodes and the rook ending from 38,194 to
+31,454 against `ade12e1`. Both scores and principal variations matched.
+Median time fell from 2,177 to 1,975 ms and from 168 to 138 ms, respectively.
+
+[The Stockfish throughput chart](chess-throughput.png) and [checkpoint data](chess-throughput.json)
+track eleven shared-engine revisions. At `90e5358`, the initial position
+reached **205,852 NPS** and the rook ending reached **202,345 NPS**. Monumla
+measured **11.56–24.41%** of Stockfish 19 across the six one-thread positions.
+The rook ending remains the furthest from the 50% target.
+
+[The strength report](latest-strength.json), [its chart](strength.png), and
+[the internal Elo pools](elo-pools.json) now include the four December chess
+pilots. The completed `a86fa7e` pilot scored 5–1–2 against `e9e2dc6` for
+**+137 relative Elo**, with a conservative paired 95% interval of **−360 to
++854**. The other three pilots had all-win complete pairs and at least one
+unfinished pair apiece. Their evidence supports no finite point estimate.
+The [calibrated Stockfish rating](elo.json) identifies the older rated
+revision `f05cb34`. A fresh 120s+1s calibration uses the frozen `90e5358`
+build.

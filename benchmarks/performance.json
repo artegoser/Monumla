@@ -1804,6 +1804,1291 @@
         }
       ],
       "build_id": "stable-rust1.99.1"
+    },
+    "native-battleship-setup-stable-1.99.1-release": {
+      "runtime": "native",
+      "suite": {
+        "id": "battleship-setup",
+        "ruleset": "battleship",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "e9e2dc67afca05799cfc60da37f3c861a2e889ba",
+          "binary_sha256": "12d1394cd14aab70a4995ed4f5185f084140306b392abe21b585be8730ef4774",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-setup": {
+              "median_ms": 160.0332719999642,
+              "min_ms": 158.56232599981013,
+              "max_ms": 162.42673800024932
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "189edb1c37d8a9338ac9d518d2a4b27ed15a2970",
+          "binary_sha256": "af6822b79deaa2431229bd968e898bb5e3c4fad5567b8e87025d6d61c2ec0dd4",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-setup": {
+              "median_ms": 47.65530199983914,
+              "min_ms": 47.420092000720615,
+              "max_ms": 47.9870099998152
+            }
+          },
+          "relative_throughput": 3.358142017450742
+        }
+      ],
+      "build_id": "stable-1.99.1-release"
+    },
+    "native-battleship-ready-stable-1.99.1-release": {
+      "runtime": "native",
+      "suite": {
+        "id": "battleship-ready",
+        "ruleset": "battleship",
+        "prelude": "benchmarks/positions/battleship/ready.json",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "prelude": "eaffe5774bbbaa459789671d2ede4bb2fd72357bccda27c5efb8198bf5d3f0d2"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "e9e2dc67afca05799cfc60da37f3c861a2e889ba",
+          "binary_sha256": "12d1394cd14aab70a4995ed4f5185f084140306b392abe21b585be8730ef4774",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-ready": {
+              "median_ms": 556.8413159999182,
+              "min_ms": 554.3474400001287,
+              "max_ms": 571.6532979995463
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "189edb1c37d8a9338ac9d518d2a4b27ed15a2970",
+          "binary_sha256": "af6822b79deaa2431229bd968e898bb5e3c4fad5567b8e87025d6d61c2ec0dd4",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-ready": {
+              "median_ms": 186.6887329997553,
+              "min_ms": 184.02402900028392,
+              "max_ms": 261.105005999525
+            }
+          },
+          "relative_throughput": 2.982725883091445
+        }
+      ],
+      "build_id": "stable-1.99.1-release"
+    },
+    "native-battleship-damaged-stable-1.99.1-release": {
+      "runtime": "native",
+      "suite": {
+        "id": "battleship-damaged",
+        "ruleset": "battleship",
+        "prelude": "benchmarks/positions/battleship/twelve-shots.json",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "prelude": "80c23042f8bd035aa3c25691f9c2e14641c422a14738161c37ec08729e0add55"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "e9e2dc67afca05799cfc60da37f3c861a2e889ba",
+          "binary_sha256": "12d1394cd14aab70a4995ed4f5185f084140306b392abe21b585be8730ef4774",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-damaged": {
+              "median_ms": 630.9527090006668,
+              "min_ms": 628.5504639999999,
+              "max_ms": 637.5252769994404
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "189edb1c37d8a9338ac9d518d2a4b27ed15a2970",
+          "binary_sha256": "af6822b79deaa2431229bd968e898bb5e3c4fad5567b8e87025d6d61c2ec0dd4",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-damaged": {
+              "median_ms": 216.24220899957436,
+              "min_ms": 214.22783200068807,
+              "max_ms": 219.5694120000553
+            }
+          },
+          "relative_throughput": 2.9178055104029608
+        }
+      ],
+      "build_id": "stable-1.99.1-release"
+    },
+    "wasm-battleship-setup-stable-1.99.1-release": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "battleship-setup",
+        "ruleset": "battleship",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "e9e2dc67afca05799cfc60da37f3c861a2e889ba",
+          "binary_sha256": "d9b099c5443d21d5c20deb61b27b342e19ec4e142be5cd108ae60b346f7a5611",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-setup": {
+              "median_ms": 220.02456200000051,
+              "min_ms": 219.7960720000001,
+              "max_ms": 221.9455880000005
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "189edb1c37d8a9338ac9d518d2a4b27ed15a2970",
+          "binary_sha256": "d17c49c2807be63a2627c4596e46d115ce6932c87d60f68f6742f0bedb6c61a0",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-setup": {
+              "median_ms": 56.332486000000245,
+              "min_ms": 55.837586999999985,
+              "max_ms": 58.19904200000019
+            }
+          },
+          "relative_throughput": 3.9058202047038995
+        }
+      ],
+      "build_id": "stable-1.99.1-release"
+    },
+    "wasm-battleship-ready-stable-1.99.1-release": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "battleship-ready",
+        "ruleset": "battleship",
+        "prelude": "benchmarks/positions/battleship/ready.json",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "prelude": "eaffe5774bbbaa459789671d2ede4bb2fd72357bccda27c5efb8198bf5d3f0d2"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "e9e2dc67afca05799cfc60da37f3c861a2e889ba",
+          "binary_sha256": "d9b099c5443d21d5c20deb61b27b342e19ec4e142be5cd108ae60b346f7a5611",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-ready": {
+              "median_ms": 655.348113,
+              "min_ms": 651.6469799999995,
+              "max_ms": 664.663865999999
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "189edb1c37d8a9338ac9d518d2a4b27ed15a2970",
+          "binary_sha256": "d17c49c2807be63a2627c4596e46d115ce6932c87d60f68f6742f0bedb6c61a0",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-ready": {
+              "median_ms": 198.23970200000076,
+              "min_ms": 197.4799439999988,
+              "max_ms": 206.6840260000008
+            }
+          },
+          "relative_throughput": 3.305836855021087
+        }
+      ],
+      "build_id": "stable-1.99.1-release"
+    },
+    "wasm-battleship-damaged-stable-1.99.1-release": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "battleship-damaged",
+        "ruleset": "battleship",
+        "prelude": "benchmarks/positions/battleship/twelve-shots.json",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "prelude": "80c23042f8bd035aa3c25691f9c2e14641c422a14738161c37ec08729e0add55"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "e9e2dc67afca05799cfc60da37f3c861a2e889ba",
+          "binary_sha256": "d9b099c5443d21d5c20deb61b27b342e19ec4e142be5cd108ae60b346f7a5611",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-damaged": {
+              "median_ms": 760.8299979999974,
+              "min_ms": 753.3072620000021,
+              "max_ms": 831.5994460000002
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "189edb1c37d8a9338ac9d518d2a4b27ed15a2970",
+          "binary_sha256": "d17c49c2807be63a2627c4596e46d115ce6932c87d60f68f6742f0bedb6c61a0",
+          "measured_at": "2026-12-04T17:53:07.459636+00:00",
+          "timings": {
+            "battleship-damaged": {
+              "median_ms": 227.73811700000078,
+              "min_ms": 223.7569939999994,
+              "max_ms": 244.27802599999995
+            }
+          },
+          "relative_throughput": 3.3408109631467395
+        }
+      ],
+      "build_id": "stable-1.99.1-release"
+    },
+    "native-chess-knights-stable-1.99.1-release": {
+      "runtime": "native",
+      "suite": {
+        "id": "chess-knights",
+        "ruleset": "chess",
+        "pgn": "benchmarks/positions/chess/central-knights.pgn",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "pgn": "1669354ae4fffe9117b408e18017313879ba8c0a6f5f8bdd8d927ca8f043838c"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "189edb1c37d8a9338ac9d518d2a4b27ed15a2970",
+          "binary_sha256": "af6822b79deaa2431229bd968e898bb5e3c4fad5567b8e87025d6d61c2ec0dd4",
+          "measured_at": "2026-12-04T17:54:30.738416+00:00",
+          "timings": {
+            "chess-knights": {
+              "median_ms": 363.03701599990745,
+              "min_ms": 359.87327200018626,
+              "max_ms": 383.39860799987946
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "61aa7aa09d59211ce43d542caa162f9a9f84f950",
+          "binary_sha256": "5805eb76eb41cfd771e159abb048fc38755a6e5ff47838c88f24bc8a2a9fec77",
+          "measured_at": "2026-12-04T17:54:30.738416+00:00",
+          "timings": {
+            "chess-knights": {
+              "median_ms": 340.84190700014005,
+              "min_ms": 334.5014690003154,
+              "max_ms": 348.28966300028696
+            }
+          },
+          "relative_throughput": 1.0651184861483547
+        }
+      ],
+      "build_id": "stable-1.99.1-release"
+    },
+    "native-chess-queenside-stable-1.99.1-release": {
+      "runtime": "native",
+      "suite": {
+        "id": "chess-queenside",
+        "ruleset": "chess",
+        "pgn": "benchmarks/positions/chess/queenside-pressure.pgn",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "pgn": "da4138303fe40f7e24fc0e1ccd7c66dd1debb0aba1929975ff37dc4d9c29cf70"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "189edb1c37d8a9338ac9d518d2a4b27ed15a2970",
+          "binary_sha256": "af6822b79deaa2431229bd968e898bb5e3c4fad5567b8e87025d6d61c2ec0dd4",
+          "measured_at": "2026-12-04T17:54:30.738416+00:00",
+          "timings": {
+            "chess-queenside": {
+              "median_ms": 231.64081899994926,
+              "min_ms": 229.0098149996993,
+              "max_ms": 234.6145939991402
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "61aa7aa09d59211ce43d542caa162f9a9f84f950",
+          "binary_sha256": "5805eb76eb41cfd771e159abb048fc38755a6e5ff47838c88f24bc8a2a9fec77",
+          "measured_at": "2026-12-04T17:54:30.738416+00:00",
+          "timings": {
+            "chess-queenside": {
+              "median_ms": 214.2321829996945,
+              "min_ms": 212.71243499995762,
+              "max_ms": 217.40801599935367
+            }
+          },
+          "relative_throughput": 1.0812606012621344
+        }
+      ],
+      "build_id": "stable-1.99.1-release"
+    },
+    "wasm-chess-italian-stable-1.99.1-release": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "chess-italian",
+        "ruleset": "chess",
+        "pgn": "benchmarks/positions/chess/italian-queen-g4.pgn",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "pgn": "1ebaf3d7f105f97ee69515ee39db3a286f1ec14e27f97a76c6e1501b57b455f1"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "189edb1c37d8a9338ac9d518d2a4b27ed15a2970",
+          "binary_sha256": "d17c49c2807be63a2627c4596e46d115ce6932c87d60f68f6742f0bedb6c61a0",
+          "measured_at": "2026-12-04T17:54:30.738416+00:00",
+          "timings": {
+            "chess-italian": {
+              "median_ms": 538.4414310000011,
+              "min_ms": 535.2283470000002,
+              "max_ms": 574.7652529999996
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "61aa7aa09d59211ce43d542caa162f9a9f84f950",
+          "binary_sha256": "6e4dfe62b8d07f30d67c4a9ad10189962edf89ac00a018557159d113105c3189",
+          "measured_at": "2026-12-04T17:54:30.738416+00:00",
+          "timings": {
+            "chess-italian": {
+              "median_ms": 499.0313930000002,
+              "min_ms": 495.2123499999998,
+              "max_ms": 511.2130109999998
+            }
+          },
+          "relative_throughput": 1.0789730637246722
+        }
+      ],
+      "build_id": "stable-1.99.1-release"
+    },
+    "wasm-chess-queenside-stable-1.99.1-release": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "chess-queenside",
+        "ruleset": "chess",
+        "pgn": "benchmarks/positions/chess/queenside-pressure.pgn",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "pgn": "da4138303fe40f7e24fc0e1ccd7c66dd1debb0aba1929975ff37dc4d9c29cf70"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "189edb1c37d8a9338ac9d518d2a4b27ed15a2970",
+          "binary_sha256": "d17c49c2807be63a2627c4596e46d115ce6932c87d60f68f6742f0bedb6c61a0",
+          "measured_at": "2026-12-04T17:54:30.738416+00:00",
+          "timings": {
+            "chess-queenside": {
+              "median_ms": 302.3193889999966,
+              "min_ms": 298.7849449999994,
+              "max_ms": 303.6886659999982
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "61aa7aa09d59211ce43d542caa162f9a9f84f950",
+          "binary_sha256": "6e4dfe62b8d07f30d67c4a9ad10189962edf89ac00a018557159d113105c3189",
+          "measured_at": "2026-12-04T17:54:30.738416+00:00",
+          "timings": {
+            "chess-queenside": {
+              "median_ms": 277.3651249999966,
+              "min_ms": 274.6628500000006,
+              "max_ms": 280.2746599999955
+            }
+          },
+          "relative_throughput": 1.0899690038536758
+        }
+      ],
+      "build_id": "stable-1.99.1-release"
+    },
+    "native-checkers-russian-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "checkers-russian",
+        "ruleset": "checkers",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "checkers-russian": {
+              "median_ms": 36.659991998021724,
+              "min_ms": 36.03988300164929,
+              "max_ms": 37.15934099818696
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "checkers-russian": {
+              "median_ms": 26.48149100059527,
+              "min_ms": 26.075871999637457,
+              "max_ms": 26.727030002803076
+            }
+          },
+          "relative_throughput": 1.384362836563759
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "native-go-9-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "go-9",
+        "ruleset": "go:9",
+        "depth": 2,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-9": {
+              "median_ms": 58.48545100161573,
+              "min_ms": 56.698375003179535,
+              "max_ms": 59.93520899937721
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-9": {
+              "median_ms": 48.21446099958848,
+              "min_ms": 46.69426299733459,
+              "max_ms": 49.915067000256386
+            }
+          },
+          "relative_throughput": 1.2130271663125076
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "native-go-19-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "go-19",
+        "ruleset": "go:19",
+        "depth": 2,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-19": {
+              "median_ms": 1233.5419449991605,
+              "min_ms": 1218.3783619984752,
+              "max_ms": 1333.0701189988758
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-19": {
+              "median_ms": 984.123238002212,
+              "min_ms": 980.1184060015657,
+              "max_ms": 1026.8072289982229
+            }
+          },
+          "relative_throughput": 1.253442554108643
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "native-go-19-midgame-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "go-19-midgame",
+        "ruleset": "go:19",
+        "opening_plies": 35,
+        "depth": 2,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-19-midgame": {
+              "median_ms": 1721.4000259991735,
+              "min_ms": 1694.2535970010795,
+              "max_ms": 1783.6416700010886
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-19-midgame": {
+              "median_ms": 1087.5295160003589,
+              "min_ms": 1057.277502000943,
+              "max_ms": 1141.81566499974
+            }
+          },
+          "relative_throughput": 1.5828536151644141
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "native-battleship-setup-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "battleship-setup",
+        "ruleset": "battleship",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-setup": {
+              "median_ms": 46.412443996814545,
+              "min_ms": 45.72102399833966,
+              "max_ms": 46.67383299965877
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-setup": {
+              "median_ms": 19.821732999844244,
+              "min_ms": 19.3590540002333,
+              "max_ms": 20.41213200209313
+            }
+          },
+          "relative_throughput": 2.3414927442105715
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "native-battleship-ready-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "battleship-ready",
+        "ruleset": "battleship",
+        "prelude": "benchmarks/positions/battleship/ready.json",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "prelude": "eaffe5774bbbaa459789671d2ede4bb2fd72357bccda27c5efb8198bf5d3f0d2"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-ready": {
+              "median_ms": 172.29289000169956,
+              "min_ms": 169.80395499922452,
+              "max_ms": 194.66342800296843
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-ready": {
+              "median_ms": 84.97070200246526,
+              "min_ms": 83.96714400078054,
+              "max_ms": 90.25528199708788
+            }
+          },
+          "relative_throughput": 2.0276740799046338
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "native-battleship-damaged-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "battleship-damaged",
+        "ruleset": "battleship",
+        "prelude": "benchmarks/positions/battleship/twelve-shots.json",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "prelude": "80c23042f8bd035aa3c25691f9c2e14641c422a14738161c37ec08729e0add55"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-damaged": {
+              "median_ms": 197.5738109977101,
+              "min_ms": 196.39501499841572,
+              "max_ms": 205.2415270009078
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-damaged": {
+              "median_ms": 108.30973799966159,
+              "min_ms": 107.34788999980083,
+              "max_ms": 109.22939699958079
+            }
+          },
+          "relative_throughput": 1.8241555620633798
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "native-tictactoe-3-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "tictactoe-3",
+        "ruleset": "tictactoe",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "tictactoe-3": {
+              "median_ms": 1.675236999290064,
+              "min_ms": 1.6326369986927602,
+              "max_ms": 1.7410569998901337
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "tictactoe-3": {
+              "median_ms": 1.1947479979426134,
+              "min_ms": 1.1455079984443728,
+              "max_ms": 1.2169980000180658
+            }
+          },
+          "relative_throughput": 1.4021676555849978
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "native-tictactoe-5-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "tictactoe-5",
+        "ruleset": "tictactoe:5x5:4",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "tictactoe-5": {
+              "median_ms": 21.199230999627616,
+              "min_ms": 20.72609199967701,
+              "max_ms": 21.34645999831264
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "tictactoe-5": {
+              "median_ms": 15.892499999608845,
+              "min_ms": 15.751130998978624,
+              "max_ms": 15.984881003532792
+            }
+          },
+          "relative_throughput": 1.3339141733616098
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "native-tictactoe-rectangular-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "tictactoe-rectangular",
+        "ruleset": "tictactoe:7x5:5",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "tictactoe-rectangular": {
+              "median_ms": 61.33161599791492,
+              "min_ms": 60.496628000692,
+              "max_ms": 61.73336600113544
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "tictactoe-rectangular": {
+              "median_ms": 45.41640599927632,
+              "min_ms": 44.96576599922264,
+              "max_ms": 45.872853999753715
+            }
+          },
+          "relative_throughput": 1.3504286534450172
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-checkers-russian-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "checkers-russian",
+        "ruleset": "checkers",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "checkers-russian": {
+              "median_ms": 47.18518200000108,
+              "min_ms": 46.689423000003444,
+              "max_ms": 55.93159600000945
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "checkers-russian": {
+              "median_ms": 40.5628740000102,
+              "min_ms": 40.188924999994924,
+              "max_ms": 44.70697699999437
+            }
+          },
+          "relative_throughput": 1.1632603251926679
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-go-9-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "go-9",
+        "ruleset": "go:9",
+        "depth": 2,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-9": {
+              "median_ms": 71.41535699999076,
+              "min_ms": 70.38881000000401,
+              "max_ms": 74.47403099999065
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-9": {
+              "median_ms": 63.20499199999904,
+              "min_ms": 62.21096399999806,
+              "max_ms": 65.67707799999334
+            }
+          },
+          "relative_throughput": 1.1299005781061067
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-go-19-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "go-19",
+        "ruleset": "go:19",
+        "depth": 2,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-19": {
+              "median_ms": 1711.4661940000078,
+              "min_ms": 1673.5892860000022,
+              "max_ms": 1723.3830820000003
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-19": {
+              "median_ms": 1463.9670850000111,
+              "min_ms": 1452.4667269999918,
+              "max_ms": 1519.1010130000068
+            }
+          },
+          "relative_throughput": 1.1690605694184681
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-go-19-midgame-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "go-19-midgame",
+        "ruleset": "go:19",
+        "opening_plies": 35,
+        "depth": 2,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-19-midgame": {
+              "median_ms": 2273.180438999989,
+              "min_ms": 2192.4985689999885,
+              "max_ms": 2463.5834750000213
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "go-19-midgame": {
+              "median_ms": 1594.5728530000197,
+              "min_ms": 1524.943661999976,
+              "max_ms": 1771.1315640000103
+            }
+          },
+          "relative_throughput": 1.4255732716904348
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-battleship-setup-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "battleship-setup",
+        "ruleset": "battleship",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-setup": {
+              "median_ms": 55.85053599998355,
+              "min_ms": 54.73928799998248,
+              "max_ms": 57.651272999995854
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-setup": {
+              "median_ms": 28.10212799999863,
+              "min_ms": 27.82437800001935,
+              "max_ms": 29.366764999984298
+            }
+          },
+          "relative_throughput": 1.9874130528473244
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-battleship-ready-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "battleship-ready",
+        "ruleset": "battleship",
+        "prelude": "benchmarks/positions/battleship/ready.json",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "prelude": "eaffe5774bbbaa459789671d2ede4bb2fd72357bccda27c5efb8198bf5d3f0d2"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-ready": {
+              "median_ms": 206.20791599998483,
+              "min_ms": 202.65510299999733,
+              "max_ms": 211.73058599999058
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-ready": {
+              "median_ms": 108.61078700001235,
+              "min_ms": 106.65569099999266,
+              "max_ms": 111.805331999989
+            }
+          },
+          "relative_throughput": 1.8985951736079527
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-battleship-damaged-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "battleship-damaged",
+        "ruleset": "battleship",
+        "prelude": "benchmarks/positions/battleship/twelve-shots.json",
+        "depth": 1,
+        "nodes": 10000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "prelude": "80c23042f8bd035aa3c25691f9c2e14641c422a14738161c37ec08729e0add55"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-damaged": {
+              "median_ms": 237.82491799999843,
+              "min_ms": 233.39734600001248,
+              "max_ms": 243.0787180000043
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "battleship-damaged": {
+              "median_ms": 135.87236700000358,
+              "min_ms": 133.7138510000077,
+              "max_ms": 143.13497300000745
+            }
+          },
+          "relative_throughput": 1.7503553021932132
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-tictactoe-3-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "tictactoe-3",
+        "ruleset": "tictactoe",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "tictactoe-3": {
+              "median_ms": 2.1881960000027902,
+              "min_ms": 2.1223360000003595,
+              "max_ms": 2.239055999991251
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "tictactoe-3": {
+              "median_ms": 1.7677569999941625,
+              "min_ms": 1.7245059999986552,
+              "max_ms": 1.8308060000126716
+            }
+          },
+          "relative_throughput": 1.2378375534703108
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-tictactoe-rectangular-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "tictactoe-rectangular",
+        "ruleset": "tictactoe:7x5:5",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {},
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
+          "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "tictactoe-rectangular": {
+              "median_ms": 74.88275099999737,
+              "min_ms": 72.80400400000508,
+              "max_ms": 103.37661700000172
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
+          "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
+          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "timings": {
+            "tictactoe-rectangular": {
+              "median_ms": 61.35346600000048,
+              "min_ms": 60.655996999994386,
+              "max_ms": 66.94000599998981
+            }
+          },
+          "relative_throughput": 1.2205137848283385
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
     }
   }
 }

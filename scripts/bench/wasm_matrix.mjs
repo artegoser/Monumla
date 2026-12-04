@@ -48,10 +48,16 @@ const serialize = (value) =>
 	JSON.stringify(value, (_, item) => (typeof item === 'bigint' ? item.toString() : item));
 const identity = (report) =>
 	Object.fromEntries(
-		['depth', 'nodes', 'score', 'principal_variation', 'lines', 'stop_reason'].map((key) => [
-			key,
-			report[key]
-		])
+		[
+			'depth',
+			'selective_depth',
+			'nodes',
+			'samples',
+			'score',
+			'principal_variation',
+			'lines',
+			'stop_reason'
+		].map((key) => [key, report[key]])
 	);
 function timing(values) {
 	const sorted = [...values].sort((a, b) => a - b);

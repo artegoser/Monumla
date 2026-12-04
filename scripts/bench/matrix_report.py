@@ -46,10 +46,13 @@ def compact(native, wasm):
                     if key in summary
                 }
             )
-            if source.get("error") or source.get("returncode"):
-                row["error"] = source.get(
-                    "error", f"native process exit {source.get('returncode')}"
-                )
+            status = source.get("returncode")
+            if source.get("error"):
+                row["error"] = source["error"]
+            elif status and not (
+                status == 1 and summary.get("same_work_and_answer") is False
+            ):
+                row["error"] = f"native process exit {status}"
             row["verified_gain"] = (
                 not row.get("error")
                 and row.get("same_work_and_answer", False)
@@ -67,7 +70,7 @@ def compact(native, wasm):
         repetitions=repeats,
         warmups=warmups,
         warmup_ms=warmup_ms,
-        method=f"At least {warmups} warmups and {warmup_ms} ms warmup work per binary, then {repeats} alternating measured repetitions, pinned CPUs; same depth, nodes, score, PV, lines and stop reason required within each runtime. Observed ranges are not confidence intervals. Native and WASM timings are separate measurements.",
+        method=f"At least {warmups} warmups and {warmup_ms} ms warmup work per binary, then {repeats} alternating measured repetitions on pinned CPUs. Fixed-work rows match completed and selective depth, nodes, samples, score, PV, lines and stop reason within each runtime. Native and WASM timings are separate measurements. The ranges show observed extremes.",
         results=rows,
     )
     if build_id:
@@ -77,52 +80,62 @@ def compact(native, wasm):
 
 def plot(report, destination):
     from matplotlib.figure import Figure
+    from matplotlib.ticker import FuncFormatter, LogLocator
 
     fig = Figure(figsize=(14, 9), layout="constrained")
     axes = fig.subplots(1, 2)
     for ax, runtime in zip(axes, ["native", "wasm"]):
         rows = [row for row in report["results"] if row["runtime"] == runtime]
+        limits = [1]
+        ax.set_xscale("log")
         ax.axvline(1, color="#888888", linewidth=1)
         for index, row in enumerate(rows):
-            if row.get("error") or not row.get("same_work_and_answer"):
-                ax.text(0.05, index, "FAILED / CHANGED WORK", color="#b43a36")
+            if row.get("error"):
+                ax.text(
+                    0.02,
+                    index,
+                    "FAILED",
+                    transform=ax.get_yaxis_transform(),
+                    color="#b43a36",
+                )
                 continue
             value = row["speedup"]
-            color = (
-                "#39733c"
-                if row["verified_gain"]
-                else "#b43a36" if value < 1 else "#858585"
-            )
-            ax.barh(index, value, color=color, height=0.6)
+            if not row["same_work_and_answer"]:
+                color = "#466784"
+            elif row["verified_gain"]:
+                color = "#39733c"
+            else:
+                color = "#b43a36" if value < 1 else "#858585"
             low = row["baseline"]["min_ms"] / row["candidate"]["max_ms"]
             high = row["baseline"]["max_ms"] / row["candidate"]["min_ms"]
+            limits.extend((low, high))
             ax.errorbar(
                 value,
                 index,
                 xerr=[[max(0, value - low)], [max(0, high - value)]],
-                color="#333333",
+                color=color,
                 capsize=3,
-                fmt="none",
+                fmt="o",
             )
             label = f"{value:.3f}×" if abs(value - 1) < 0.01 else f"{value:.2f}×"
-            ax.text(max(high, value) + 0.04, index, label, va="center", fontsize=9)
+            ax.annotate(
+                label,
+                (high, index),
+                (5, 0),
+                textcoords="offset points",
+                va="center",
+                fontsize=9,
+            )
         ax.set_yticks(
             range(len(rows)),
             [f"{r['case']['id']} · cap {r['case']['depth']}" for r in rows],
             fontsize=9,
         )
         ax.invert_yaxis()
-        ax.set_xlim(
-            0,
-            max(
-                [
-                    r.get("baseline", {}).get("max_ms", 1)
-                    / r.get("candidate", {}).get("min_ms", 1)
-                    for r in rows
-                ]
-            )
-            * 1.18,
-        )
+        ax.set_xlim(min(limits) / 1.2, max(limits) * 1.35)
+        ax.xaxis.set_major_locator(LogLocator(subs=(1, 2, 5)))
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}×"))
+        ax.xaxis.set_minor_formatter(FuncFormatter(lambda *_: ""))
         ax.set_title(
             (
                 "Native release"
@@ -139,7 +152,7 @@ def plot(report, destination):
         fontsize=17,
     )
     fig.supxlabel(
-        "Green: non-overlapping observed timing ranges. Gray: noisy gain. Red: slower median. Whiskers: observed extremes, not confidence intervals.",
+        "Green: fixed work, non-overlapping timing ranges. Gray: overlapping ranges. Red: slower fixed-work median. Blue: changed work or answer. Whiskers show observed extremes.",
         fontsize=9,
     )
     fig.savefig(destination, dpi=150)

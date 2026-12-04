@@ -117,6 +117,27 @@ and start a separate performance series instead of joining unlike toolchains.
 
 `performance_history.py` records only improvements with identical work/results and non-overlapping observed ranges on every selected fixture. Use separate series for different workloads/runtimes and compare against that series' last accepted binary. `performance.json` is the accepted history; `performance-history.png` plots it. Historical milestones naturally have different commit labels. Missing gains remain visible in the complete matrix instead of being silently promoted into the history. Observed min/max ranges are not statistical confidence intervals.
 
+## Track native chess throughput against Stockfish
+
+[The throughput chart](chess-throughput.png) shows the shared release worker's
+node rate and its percentage of Stockfish 19's node rate on each of six chess
+positions. The [checkpoint data](chess-throughput.json) retains the source
+revision, frozen worker and report hashes, and the median and range for each
+engine. Compare same-core runs under the same protocol. The 50% threshold
+applies to every position. Each engine counts its own search nodes.
+
+```sh
+python3 scripts/bench/chess_throughput.py \
+  --engine target/monumla-bench/bin/candidate --stockfish /path/to/stockfish \
+  --cpu 5 --time-ms 1000 --repeats 3 --out target/monumla-bench/chess-throughput.json
+python3 scripts/bench/chess_throughput_history.py \
+  --run CANDIDATE_COMMIT target/monumla-bench/chess-throughput.json target/monumla-bench/bin/candidate
+```
+
+The measurement writes all six rows if a position misses the threshold and
+returns a failing exit status. Publish complete checkpoints even when they
+miss the threshold. Start a separate history for a changed timing protocol.
+
 ## Live search and profiling
 
 The browser's preferred path is one continuous WASM call in a worker. The main thread cancels it through a shared atomic flag. `pnpm start` uses the custom adapter-node server so both documents **and worker assets** receive COOP/COEP headers. If deploying behind another server, preserve those headers. Hosts without cross-origin isolation fall back to yielding chunks; root frontiers, transposition data and unfinished hidden-world batches survive those yields. Only completed root rankings drive bot decisions; unfinished bounds appear separately in analysis. Hidden-world estimates stream after complete comparable samples.

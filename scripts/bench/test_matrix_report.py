@@ -25,6 +25,15 @@ class MatrixReportTests(unittest.TestCase):
         self.assertEqual(report["results"][1]["error"], "failure")
         self.assertEqual(record_gains(dict(series={}), report), dict(series={}))
 
+    def test_keeps_timing_when_native_work_changes(self):
+        native, wasm = self.matrices()
+        native["results"][0]["returncode"] = 1
+        native["results"][0]["summaries"][0]["same_work_and_answer"] = False
+        row = compact(native, wasm)["results"][0]
+        self.assertNotIn("error", row)
+        self.assertIn("speedup", row)
+        self.assertFalse(row["verified_gain"])
+
     def test_new_build_identity_starts_a_separate_gain_series(self):
         native, wasm = self.matrices()
         native["settings"]["build_id"] = "stable-rust1.99.1"

@@ -38,7 +38,9 @@ def main():
     summaries = []
     identity = [
         "depth",
+        "selective_depth",
         "nodes",
+        "samples",
         "score",
         "principal_variation",
         "lines",
