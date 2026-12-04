@@ -284,9 +284,13 @@ impl GameState {
             }
         }
 
-        for entity in self.entities.values() {
+        let mut ids_match = true;
+        for (id, entity) in &self.entities {
+            ids_match &= *id == entity.id;
             self.ensure_player(entity.owner)?;
-            self.ensure_player(entity.controller)?;
+            if entity.controller != entity.owner {
+                self.ensure_player(entity.controller)?;
+            }
             match self.board.entity_at(entity.position)? {
                 Some(board_id) if board_id == entity.id => {}
                 _ => {
@@ -296,6 +300,20 @@ impl GameState {
                     });
                 }
             }
+        }
+
+        // Every stored ID already occupies its declared square. When the
+        // counts agree, those distinct squares exhaust the occupied cells.
+        if ids_match
+            && self
+                .board
+                .cells()
+                .iter()
+                .filter(|cell| cell.is_some())
+                .count()
+                == self.entities.len()
+        {
+            return Ok(());
         }
 
         for (index, entity) in self.board.cells().iter().copied().enumerate() {
@@ -346,6 +364,40 @@ impl GameState {
 #[cfg(test)]
 mod snapshot_tests {
     use super::*;
+
+    #[test]
+    fn validation_reports_extra_board_cells_after_checking_entities() {
+        let player = PlayerId::new(1);
+        let id = EntityId::new(1);
+        let start = Position::new(0, 0);
+        let extra = Position::new(1, 0);
+        let mut state = GameState::new(2, 1).unwrap();
+        state.add_player(PlayerState::new(player)).unwrap();
+        state
+            .add_entity(EntityState::new(id, EntityTypeId::new(1), player, start))
+            .unwrap();
+        assert_eq!(state.validate(), Ok(()));
+
+        state.board.place(extra, id).unwrap();
+        assert_eq!(
+            state.validate(),
+            Err(CoreError::BoardEntityPositionMismatch {
+                entity: id,
+                actual: extra,
+                declared: start,
+            })
+        );
+        state.board.clear(extra, id).unwrap();
+        let missing = EntityId::new(2);
+        state.board.place(extra, missing).unwrap();
+        assert_eq!(
+            state.validate(),
+            Err(CoreError::DanglingBoardEntity {
+                entity: missing,
+                position: extra,
+            })
+        );
+    }
     #[test]
     fn branches_isolate_board_entities_and_direct_field_edits() {
         let mut original = GameState::new(4, 4).unwrap();
