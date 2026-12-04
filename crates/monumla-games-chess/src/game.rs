@@ -366,15 +366,27 @@ impl ChessRules {
         let side =
             ChessSide::from_player(actor.owner).ok_or(ChessError::UnknownSide(actor.owner))?;
         let mut found = false;
+        let mut scratch = state.clone();
         for movement in self.pseudo_moves_with_history(state, history, entity)? {
             if let Some(captured) = movement.capture {
                 if state.entity(captured)?.entity_type == KING {
                     continue;
                 }
             }
-            let mut candidate = state.clone();
-            self.apply_move_unchecked(&mut candidate, &movement)?;
-            if !self.in_check(&candidate, side)? {
+            // Built-in attack rules read placement and ownership during this
+            // probe. The ordinary move still records metadata and reactions.
+            let checked = if self.pieces.len() == 6
+                && !matches!(movement.kind, ChessMoveKind::Castle { .. })
+            {
+                scratch.inspect_move(entity, movement.to, movement.capture, |after| {
+                    self.in_check(after, side)
+                })?
+            } else {
+                let mut candidate = state.clone();
+                self.apply_move_unchecked(&mut candidate, &movement)?;
+                self.in_check(&candidate, side)?
+            };
+            if !checked {
                 found = true;
                 if !visit(movement) {
                     break;

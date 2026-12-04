@@ -237,6 +237,37 @@ impl GameState {
             .ok_or(CoreError::EntityNotFound(id))
     }
 
+    /// Inspects the geometry of a move on a reusable working snapshot. The
+    /// visitor sees the new placement and optional removal. Both are undone
+    /// when the visitor returns, including when it returns an error.
+    pub fn inspect_move<T, E>(
+        &mut self,
+        id: EntityId,
+        to: Position,
+        removed: Option<EntityId>,
+        inspect: impl FnOnce(&Self) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        E: From<CoreError>,
+    {
+        let from = self.entity(id)?.position;
+        let removed = removed
+            .map(|entity| self.remove_entity(entity))
+            .transpose()?;
+        let result = match self.move_entity(id, to) {
+            Ok(()) => {
+                let result = inspect(self);
+                self.move_entity(id, from)?;
+                result
+            }
+            Err(error) => Err(error.into()),
+        };
+        if let Some(entity) = removed {
+            self.add_entity(entity)?;
+        }
+        result
+    }
+
     pub fn set_owner(&mut self, entity: EntityId, owner: PlayerId) -> Result<(), CoreError> {
         self.ensure_player(owner)?;
         self.entity_mut(entity)?.owner = owner;
@@ -364,6 +395,32 @@ impl GameState {
 #[cfg(test)]
 mod snapshot_tests {
     use super::*;
+
+    #[test]
+    fn move_inspection_restores_geometry_after_visitor_error() {
+        let player = PlayerId::new(1);
+        let mover = EntityId::new(1);
+        let captured = EntityId::new(2);
+        let from = Position::new(0, 0);
+        let to = Position::new(1, 0);
+        let mut state = GameState::new(2, 1).unwrap();
+        state.add_player(PlayerState::new(player)).unwrap();
+        for (id, position) in [(mover, from), (captured, to)] {
+            state
+                .add_entity(EntityState::new(id, EntityTypeId::new(1), player, position))
+                .unwrap();
+        }
+        let original = state.clone();
+        let result = state.inspect_move::<(), _>(mover, to, Some(captured), |position| {
+            assert_eq!(position.entity_at(to).unwrap().unwrap().id, mover);
+            assert!(position.entity_at(from).unwrap().is_none());
+            assert!(position.entity(captured).is_err());
+            Err(CoreError::EntityNotFound(captured))
+        });
+        assert_eq!(result, Err(CoreError::EntityNotFound(captured)));
+        assert_eq!(state, original);
+        assert_eq!(state.semantic_digest(), original.semantic_digest());
+    }
 
     #[test]
     fn validation_reports_extra_board_cells_after_checking_entities() {
