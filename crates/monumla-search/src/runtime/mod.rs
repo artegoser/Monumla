@@ -188,16 +188,20 @@ impl RuntimeDomain {
         position: &GameTimeline,
         action: &RuntimeAction,
     ) -> Result<TurnSession, InteractionError> {
-        if let Some(movement) = action.direct_move.filter(|movement| movement.tactical_list) {
-            if let [input] = action.input.choices.as_slice() {
-                if action.position_key == Some(position.semantic_digest()) {
-                    if let Some(mut driver) = self.prepared(position)?.tactical_driver()? {
-                        if driver.issued_choice(movement.choice).is_ok_and(|choice| {
-                            choice.kind == input.kind && choice.data == input.data
-                        }) {
-                            driver.choose(movement.choice)?;
-                            return driver.into_turn();
-                        }
+        if let (Some(movement), [input]) = (action.direct_move, action.input.choices.as_slice()) {
+            if action.position_key == Some(position.semantic_digest()) {
+                let prepared = self.prepared(position)?;
+                let driver = if movement.tactical_list {
+                    prepared.tactical_driver()?
+                } else {
+                    Some(prepared.driver()?)
+                };
+                if let Some(driver) = driver {
+                    if driver
+                        .issued_choice(movement.choice)
+                        .is_ok_and(|choice| choice.kind == input.kind && choice.data == input.data)
+                    {
+                        return driver.finish_with_choice(movement.choice);
                     }
                 }
             }

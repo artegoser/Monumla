@@ -337,25 +337,27 @@ impl<R: InteractionRules> InteractionDriver<R> {
     }
 
     pub fn issued_choice(&self, id: ChoiceId) -> Result<&Choice, InteractionError> {
+        Self::find_issued_choice(&self.current, id)
+    }
+
+    fn find_issued_choice(
+        current: &Interaction,
+        id: ChoiceId,
+    ) -> Result<&Choice, InteractionError> {
         // The issuer assigns consecutive IDs. Verify the candidate and fall back to a scan
         // when IDs wrap.
-        if let Some(first) = self.current.choices.first() {
+        if let Some(first) = current.choices.first() {
             if let Some(offset) = id
                 .get()
                 .checked_sub(first.id.get())
                 .and_then(|offset| usize::try_from(offset).ok())
             {
-                if let Some(choice) = self
-                    .current
-                    .choices
-                    .get(offset)
-                    .filter(|choice| choice.id == id)
-                {
+                if let Some(choice) = current.choices.get(offset).filter(|choice| choice.id == id) {
                     return Ok(choice);
                 }
             }
         }
-        self.current.choice(id)
+        current.choice(id)
     }
 
     pub fn turn(&self) -> &TurnSession {
@@ -392,16 +394,39 @@ impl<R: InteractionRules> InteractionDriver<R> {
     }
 
     pub fn choose(&mut self, id: ChoiceId) -> Result<InteractionUpdate, InteractionError> {
+        match self.apply_issued_choice(id)? {
+            InteractionFlow::Continue => {
+                self.refresh()?;
+                Ok(InteractionUpdate::Continued((*self.current).clone()))
+            }
+            InteractionFlow::FinishTurn => {
+                self.finished = true;
+                self.current = std::sync::Arc::new(self.issuer.issue(Vec::new()));
+                Ok(InteractionUpdate::Finished)
+            }
+        }
+    }
+
+    /// Applies a final choice when the caller only needs the completed turn.
+    pub fn finish_with_choice(mut self, id: ChoiceId) -> Result<TurnSession, InteractionError> {
+        if self.apply_issued_choice(id)? == InteractionFlow::FinishTurn {
+            return Ok(self.turn);
+        }
+        self.refresh()?;
+        Err(InteractionError::TurnNotFinished)
+    }
+
+    fn apply_issued_choice(&mut self, id: ChoiceId) -> Result<InteractionFlow, InteractionError> {
         if self.finished {
             return Err(InteractionError::AlreadyFinished);
         }
 
-        let choice = self.issued_choice(id)?.clone();
+        let choice = Self::find_issued_choice(&self.current, id)?;
         let mut guard = (choice.purpose == ChoicePurpose::Presentation)
             .then(|| (self.turn.clone(), self.draft.clone()));
         let flow = match self
             .rules
-            .apply_choice(&mut self.turn, &mut self.draft, &choice)
+            .apply_choice(&mut self.turn, &mut self.draft, choice)
         {
             Ok(flow) => flow,
             Err(error) => {
@@ -424,18 +449,8 @@ impl<R: InteractionRules> InteractionDriver<R> {
                 ));
             }
         }
-        self.turn.input.choices.push(ChoiceInput::from(&choice));
-        match flow {
-            InteractionFlow::Continue => {
-                self.refresh()?;
-                Ok(InteractionUpdate::Continued((*self.current).clone()))
-            }
-            InteractionFlow::FinishTurn => {
-                self.finished = true;
-                self.current = std::sync::Arc::new(self.issuer.issue(Vec::new()));
-                Ok(InteractionUpdate::Finished)
-            }
-        }
+        self.turn.input.choices.push(ChoiceInput::from(choice));
+        Ok(flow)
     }
 
     pub fn into_turn(self) -> Result<TurnSession, InteractionError> {
