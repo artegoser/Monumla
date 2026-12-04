@@ -360,3 +360,15 @@ unfinished pair apiece. Their evidence supports no finite point estimate.
 The [calibrated Stockfish rating](elo.json) identifies the older rated
 revision `f05cb34`. A fresh 120s+1s calibration uses the frozen `90e5358`
 build.
+
+The [calibration chart](elo-calibration.png) and [its data](elo-calibration.json)
+include the first 12 games for `90e5358`. At Stockfish 19's UCI_Elo 1800
+setting, Monumla scored **3 wins, 1 draw, and 8 losses**. All six color-swapped
+pairs finished. The discovery sample estimates **1645.9 Elo** on the
+Stockfish reference scale, with a conservative paired 95% interval of
+**1083.9–2045.4**. The ladder uses discovery to choose the opponent for the
+independent confirmation. It is now testing the 1600 setting.
+
+The frozen WASM rules replayed all **1,647 positions** from the 12 games
+and verified the reported terminations. The audit and raw calibration
+runs are under `target/monumla-bench/chess-publish-dec/verified/`.

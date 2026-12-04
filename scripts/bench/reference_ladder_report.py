@@ -132,7 +132,11 @@ def plot_scores(calibration, path):
     ax.grid(axis="y", alpha=0.2)
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(loc="lower left")
-    fig.suptitle("Monumla · chess reference levels", fontsize=17)
+    title = "Monumla · chess reference levels"
+    if calibration["runs"]:
+        revision = calibration["runs"][0]["report"]["manifest"]["candidate_revision"]
+        title += f" · {revision[:7]}"
+    fig.suptitle(title, fontsize=17)
     search = calibration.get("equilibrium_search", {})
     if search.get("status") == "bracketed":
         low, high = search["observed_crossover"]
@@ -141,9 +145,11 @@ def plot_scores(calibration, path):
         detail = f"Observed even matchup: {search['level']} · "
     else:
         detail = ""
+    if calibration["primary"] is None:
+        detail += "Confirmation pending · "
     ax.set_title(detail + "120s + 1s · swapped-color pairs", fontsize=11)
     fig.supxlabel(
-        "Bars: conservative paired 95% score bounds for the level checks and separate confirmation.\nThe crossover is descriptive; only the fixed confirmation determines the rating interval.",
+        "Bars show conservative paired 95% score bounds.\nThe crossover is descriptive. The fixed confirmation determines the rating interval.",
         fontsize=9,
     )
     fig.savefig(path, dpi=150)
@@ -157,9 +163,13 @@ def main():
     parser.add_argument(
         "--curve", type=Path, default=Path("benchmarks/elo-calibration.png")
     )
+    parser.add_argument(
+        "--curve-data", type=Path, default=Path("benchmarks/elo-calibration.json")
+    )
     args = parser.parse_args()
     calibration = calibration_report(json.loads((args.run / "plan.json").read_text()))
     plot_scores(calibration, args.curve)
+    write_json(args.curve_data, calibration)
     if calibration["complete"]:
         report = final_report(calibration)
         plot(report, args.image)
