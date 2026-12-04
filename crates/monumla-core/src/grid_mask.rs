@@ -92,20 +92,27 @@ impl Grid64 {
     ) -> Option<(u64, [u64; N])> {
         let board = &state.board;
         let cells = board.cells();
+        let canonical = state.has_canonical_placements();
         if board.width() != self.width
             || board.height() != self.height
-            || cells.len() != self.width as usize * self.height as usize
-            || board.occupied_count() != state.entities.len()
+            || (!canonical
+                && (cells.len() != self.width as usize * self.height as usize
+                    || board.occupied_count() != state.entities.len()))
         {
             return None;
         }
         let mut occupied = 0_u64;
         let mut groups = [0; N];
         for (&id, entity) in &state.entities {
-            let index = self.index(entity.position)?;
-            if entity.id != id || cells[index] != Some(id) {
-                return None;
-            }
+            let index = if canonical {
+                entity.position.y as usize * self.width as usize + entity.position.x as usize
+            } else {
+                let index = self.index(entity.position)?;
+                if entity.id != id || cells[index] != Some(id) {
+                    return None;
+                }
+                index
+            };
             let bit = 1 << index;
             occupied |= bit;
             *groups.get_mut(classify(entity)?)? |= bit;

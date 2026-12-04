@@ -267,6 +267,10 @@ impl GameState {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
+    pub(crate) fn has_canonical_placements(&self) -> bool {
+        self.0.validated.get().is_some()
+    }
+
     /// Memoized content identity. Every mutable projection invalidates the cache.
     pub fn semantic_digest(&self) -> u128 {
         *self.0.digest.get_or_init(|| {
