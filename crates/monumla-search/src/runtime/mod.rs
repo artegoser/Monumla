@@ -245,8 +245,12 @@ impl RuntimeDomain {
         action: &RuntimeAction,
     ) -> Result<Vec<Position>, InteractionError> {
         let turn = self.action_turn(position, action)?;
+        Ok(Self::path_for_steps(&turn.steps))
+    }
+
+    pub fn path_for_steps(steps: &[monumla_core::StepRecord]) -> Vec<Position> {
         let mut path = Vec::new();
-        for step in &turn.steps {
+        for step in steps {
             for change in &step.delta.changes {
                 match change {
                     StateChange::EntityMoved { from, to, .. } => {
@@ -262,7 +266,7 @@ impl RuntimeDomain {
                 }
             }
         }
-        Ok(path)
+        path
     }
     fn tactical(action: &RuntimeAction) -> bool {
         if let Some(movement) = action.direct_move {

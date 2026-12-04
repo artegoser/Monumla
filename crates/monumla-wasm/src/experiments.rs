@@ -184,11 +184,16 @@ impl Session {
         let mut position = root;
         let mut pv = Vec::new();
         for action in &result.principal_variation {
-            pv.push(self.game.action_label(&self.domain, &position, action)?);
-            position = self
+            let next = self
                 .domain
                 .play(&position, action)
                 .map_err(js_error_string)?;
+            let record = next
+                .history()
+                .previous_turn()
+                .ok_or("Action did not finish a turn")?;
+            pv.push(self.game.turn_label(&position, record)?);
+            position = next;
         }
         Ok(Probe {
             depth: result.completed_depth,

@@ -1,5 +1,5 @@
 use super::*;
-use monumla_core::PlayerId;
+use monumla_core::{PlayerId, TurnRecord};
 use monumla_search::{
     analyze, fingerprint,
     runtime::{RuntimeAction, RuntimeDomain},
@@ -599,34 +599,19 @@ impl GameHandle {
                 }
 
                 let mut position = root.clone();
-                let mut moves = Vec::new();
-                let path = actions
-                    .first()
-                    .map(|a| {
-                        if hidden {
-                            Ok(a.input
-                                .choices
-                                .iter()
-                                .filter_map(|c| {
-                                    if let ChoiceKind::SelectPosition { position } = c.kind {
-                                        Some(position)
-                                    } else {
-                                        None
-                                    }
-                                })
-                                .collect())
-                        } else {
-                            domain.action_path(&position, a)
-                        }
-                    })
-                    .transpose()
-                    .map_err(string_error)?
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(PositionView::from)
-                    .collect();
-                for action in actions {
+                let mut moves = Vec::with_capacity(actions.len());
+                let mut path = Vec::new();
+                for (index, action) in actions.iter().enumerate() {
                     if hidden {
+                        if index == 0 {
+                            path.extend(action.input.choices.iter().filter_map(|choice| {
+                                if let ChoiceKind::SelectPosition { position } = choice.kind {
+                                    Some(position)
+                                } else {
+                                    None
+                                }
+                            }));
+                        }
                         moves.push(
                             action
                                 .input
@@ -646,11 +631,23 @@ impl GameHandle {
                                 .join(" → "),
                         );
                     } else {
-                        moves.push(self.action_label(domain, &position, action)?);
-                        position = domain.play(&position, action).map_err(string_error)?;
+                        let next = domain.play(&position, action).map_err(string_error)?;
+                        let turn = next
+                            .history()
+                            .previous_turn()
+                            .ok_or("Action did not finish a turn")?;
+                        if index == 0 {
+                            path = RuntimeDomain::path_for_steps(&turn.steps);
+                        }
+                        moves.push(self.turn_label(&position, turn)?);
+                        position = next;
                     }
                 }
-                let line = AnalysisLine { score, moves, path };
+                let line = AnalysisLine {
+                    score,
+                    moves,
+                    path: path.into_iter().map(PositionView::from).collect(),
+                };
                 let mut cache = rendered.borrow_mut();
                 if cache.len() == 64 {
                     cache.remove(0);
@@ -800,6 +797,14 @@ impl GameHandle {
             .history()
             .previous_turn()
             .ok_or("Action did not finish a turn")?;
+        self.turn_label(position, turn)
+    }
+
+    pub(super) fn turn_label(
+        &self,
+        position: &GameTimeline,
+        turn: &TurnRecord,
+    ) -> Result<String, String> {
         match &self.inner {
             Runtime::Chess(r) => chess_turn_notation(&r.rules, turn, position.history()),
             Runtime::Go(_) => Ok(go_turn_notation(turn, position.current().board.width())),
