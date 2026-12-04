@@ -105,6 +105,45 @@ fn sinking_twenty_decks_finishes_game_and_repeated_shots_are_unavailable() {
         .is_empty());
 }
 #[test]
+fn direct_shots_validate_inputs_and_count_only_canonical_damage_keys() {
+    let mut t = battle(7);
+    let mut state = t.current().clone();
+    for (key, value) in [
+        ("shot.2.0", "hit"),
+        ("shot.2.99", "sunk"),
+        ("shot.2.01", "hit"),
+        ("shot.2.100", "sunk"),
+        ("shot.2.1", "water"),
+        ("shot.1.9", "sunk"),
+    ] {
+        state.ruleset_state.insert(key, value);
+    }
+    assert_eq!(damaged_decks(&state, SECOND), 2);
+    assert_eq!(damaged_decks(&state, FIRST), 1);
+    t = GameTimeline::new(state).unwrap();
+    let specs = vec![
+        ChoiceSpec::position(Position::new(0, 0)),
+        ChoiceSpec::position(Position::new(10, 10)),
+        ChoiceSpec::position(Position::new(20, 0)),
+        ChoiceSpec::position(Position::new(10, 0)),
+        ChoiceSpec::position(Position::new(11, 0)),
+        {
+            let mut spec = ChoiceSpec::position(Position::new(12, 0));
+            spec.data.insert("unexpected", true);
+            spec
+        },
+        ChoiceSpec::option("arrange"),
+    ];
+    for choice in ChoiceIssuer::default().issue(specs).choices {
+        let mut turn = t.begin_turn(FIRST).unwrap();
+        assert!(BattleshipRules
+            .apply_choice(&mut turn, &mut StateMap::new(), &choice)
+            .is_err());
+        assert_eq!(&turn.working, t.current());
+        assert!(turn.steps.is_empty());
+    }
+}
+#[test]
 fn observation_is_independent_of_enemy_layout_seeds_and_history() {
     let t = battle(15);
     let mut other = t.current().clone();

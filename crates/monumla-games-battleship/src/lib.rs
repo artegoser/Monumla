@@ -46,6 +46,18 @@ pub fn ready(s: &GameState, p: PlayerId) -> bool {
 pub fn shot(s: &GameState, owner: PlayerId, cell: usize) -> &str {
     text(s, &format!("shot.{}.{}", owner.get(), cell))
 }
+fn damaged_decks(s: &GameState, owner: PlayerId) -> usize {
+    let prefix = format!("shot.{}.", owner.get());
+    s.ruleset_state
+        .iter()
+        .filter(|(key, value)| {
+            matches!(value.as_str(), Some("hit" | "sunk"))
+                && key.strip_prefix(&prefix).is_some_and(|cell| {
+                    matches!(cell.as_bytes(), [b'0'..=b'9'] | [b'1'..=b'9', b'0'..=b'9'])
+                })
+        })
+        .count()
+}
 pub fn phase(s: &GameState) -> &str {
     text(s, "phase")
 }
@@ -108,11 +120,7 @@ impl PositionScoreRule for FleetScore {
             } else {
                 0
             };
-        let damage = |owner| {
-            (0..100)
-                .filter(|i| matches!(shot(c.state(), owner, *i), "hit" | "sunk"))
-                .count() as i32
-        };
+        let damage = |owner| damaged_decks(c.state(), owner) as i32;
         Ok(setup + (damage(opponent(p)) - damage(p)) * 100)
     }
 }
@@ -205,18 +213,19 @@ impl InteractionRules for BattleshipRules {
         if !turn.working.turn.active_players.contains(&turn.actor) {
             return Err(reject("Not your turn"));
         }
-        // Also validate direct callers, rather than relying on frontend filtering.
-        if !self
-            .choices(turn, &StateMap::new())?
-            .iter()
-            .any(|x| ChoiceInput::from(x) == ChoiceInput::from(c))
+        let current_phase = phase(&turn.working);
+        if current_phase != "battle"
+            && !self
+                .choices(turn, &StateMap::new())?
+                .iter()
+                .any(|x| ChoiceInput::from(x) == ChoiceInput::from(c))
         {
             return Err(reject("Illegal fleet action"));
         }
         let p = turn.actor;
         let mut next = turn.working.clone();
         let mut action = RecordedAction::new("battleship.setup");
-        match (&c.kind, phase(&turn.working)) {
+        match (&c.kind, current_phase) {
             (ChoiceKind::SelectPosition { position }, "setup") => {
                 let i = c
                     .data
@@ -318,7 +327,16 @@ impl InteractionRules for BattleshipRules {
             }
             (ChoiceKind::SelectPosition { position }, "battle") => {
                 let target = opponent(p);
+                if !(offset(target)..offset(target) + 10).contains(&position.x)
+                    || position.y >= 10
+                    || !c.data.is_empty()
+                {
+                    return Err(reject("Illegal fleet action"));
+                }
                 let cell = usize::from(position.y) * 10 + usize::from(position.x - offset(target));
+                if !shot(&next, target, cell).is_empty() {
+                    return Err(reject("Illegal fleet action"));
+                }
                 let entity = next.entity_at(*position)?.cloned();
                 let mut result = "miss";
                 if let Some(e) = entity {
@@ -366,11 +384,7 @@ impl InteractionRules for BattleshipRules {
                 }
                 next.ruleset_state
                     .insert(format!("shot.{}.{}", target.get(), cell), result);
-                if (0..100)
-                    .filter(|i| matches!(shot(&next, target, *i), "hit" | "sunk"))
-                    .count()
-                    == 20
-                {
+                if damaged_decks(&next, target) == 20 {
                     next.ruleset_state.insert("winner", u64::from(p.get()));
                     next.ruleset_state.insert("phase", "finished");
                 } else if result == "miss" {
@@ -382,6 +396,7 @@ impl InteractionRules for BattleshipRules {
                     .insert("notation", format!("{} · {result}", coordinate(cell)));
                 action.data.insert("result", result);
             }
+            (_, "battle") => return Err(reject("Illegal fleet action")),
             _ => return Err(reject("Invalid phase")),
         }
         turn.apply_step(action, |s| {
