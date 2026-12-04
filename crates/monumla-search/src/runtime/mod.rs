@@ -344,6 +344,9 @@ impl SearchDomain for RuntimeDomain {
             })
     }
     fn allows_stand_pat(&self, position: &GameTimeline) -> Result<Option<bool>, Self::Error> {
+        if self.driver(position)?.requires_response()? {
+            return Ok(Some(false));
+        }
         let cached = self
             .cache
             .lock()
@@ -379,6 +382,12 @@ impl SearchDomain for RuntimeDomain {
         position: &GameTimeline,
     ) -> Result<Option<Quiescence<RuntimeAction>>, Self::Error> {
         let all = self.actions(position)?;
+        if self.driver(position)?.requires_response()? {
+            return Ok(Some(Quiescence {
+                actions: all,
+                stand_pat: false,
+            }));
+        }
         let count = all.len();
         let actions: Vec<_> = all.into_iter().filter(Self::tactical).collect();
         if actions.is_empty() {

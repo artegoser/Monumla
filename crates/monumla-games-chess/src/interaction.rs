@@ -155,6 +155,12 @@ impl ChessInteractionRules {
 }
 
 impl InteractionRules for ChessInteractionRules {
+    fn requires_response(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
+        let empty_history = History::default();
+        let status = self.status(turn, self.history.as_ref().unwrap_or(&empty_history))?;
+        Ok(status.in_check && status.outcome.is_none())
+    }
+
     fn choices(
         &self,
         turn: &TurnSession,

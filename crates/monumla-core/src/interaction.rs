@@ -211,6 +211,12 @@ pub enum InteractionError {
 /// resolve a selected choice. A rule may mutate `turn.working` by recording a
 /// step, or it may only update `draft` while collecting a multi-part input.
 pub trait InteractionRules {
+    /// An immediate threat that must be answered with a legal response, even
+    /// when the response has no material effects (for example a chess check).
+    fn requires_response(&self, _turn: &TurnSession) -> Result<bool, InteractionError> {
+        Ok(false)
+    }
+
     fn choices(
         &self,
         turn: &TurnSession,
@@ -255,6 +261,10 @@ impl<R: InteractionRules> InteractionDriver<R> {
 
     pub fn turn(&self) -> &TurnSession {
         &self.turn
+    }
+
+    pub fn requires_response(&self) -> Result<bool, InteractionError> {
+        self.rules.requires_response(&self.turn)
     }
 
     pub fn draft(&self) -> &StateMap {
@@ -351,6 +361,9 @@ pub fn recorded_step(kind: impl Into<String>) -> RecordedAction {
 }
 
 impl<R: InteractionRules + ?Sized> InteractionRules for std::sync::Arc<R> {
+    fn requires_response(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
+        (**self).requires_response(turn)
+    }
     fn choices(
         &self,
         turn: &TurnSession,
@@ -369,6 +382,9 @@ impl<R: InteractionRules + ?Sized> InteractionRules for std::sync::Arc<R> {
 }
 
 impl<R: InteractionRules + ?Sized> InteractionRules for std::rc::Rc<R> {
+    fn requires_response(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
+        (**self).requires_response(turn)
+    }
     fn choices(
         &self,
         turn: &TurnSession,

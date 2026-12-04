@@ -1186,6 +1186,24 @@ mod tests {
         assert!(game.game_view().unwrap().status.outcome.is_some());
     }
     #[test]
+    fn horizon_search_follows_quiet_check_evasions() {
+        let pgn = "[SetUp \"1\"]\n[FEN \"4k3/4n3/8/6B1/8/8/4R3/4K3 w - - 0 1\"]\n\n*";
+        let game = crate::experiments::Session::new("chess", Some(pgn)).unwrap();
+        let mut settings = options(2);
+        let reference = game.probe("Rxe7+", settings, 0).unwrap();
+        assert_eq!(reference.principal_variation, ["Rxe7+", "Kd8"]);
+
+        settings.limits.max_depth = 1;
+        settings.quiescence_depth = 1;
+        let at_horizon = game.probe("Rxe7+", settings, 0).unwrap();
+        assert_eq!(at_horizon.depth, 1);
+        assert_eq!(
+            at_horizon.principal_variation,
+            reference.principal_variation
+        );
+        assert_eq!(at_horizon.score, reference.score);
+    }
+    #[test]
     fn immediate_win_beats_a_free_capture() {
         let game = GameHandle {
             inner: Runtime::Chess(
