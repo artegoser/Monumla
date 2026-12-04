@@ -4,8 +4,9 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     hash::Hash,
-    sync::{Arc, OnceLock},
+    sync::{Arc, Mutex, OnceLock, Weak},
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -43,6 +44,54 @@ pub struct TurnRecord {
     pub after: GameState,
     #[serde(default)]
     pub synthetic: bool,
+}
+
+/// A bounded cache of facts derived solely from an immutable committed turn.
+/// Branches share `Arc<TurnRecord>` values, so they can reuse the same facts.
+pub struct TurnMemo<T> {
+    entries: Mutex<HashMap<usize, TurnMemoEntry<T>>>,
+}
+
+struct TurnMemoEntry<T> {
+    turn: Weak<TurnRecord>,
+    value: Arc<T>,
+}
+
+impl<T> Default for TurnMemo<T> {
+    fn default() -> Self {
+        Self {
+            entries: Mutex::default(),
+        }
+    }
+}
+
+impl<T> TurnMemo<T> {
+    pub fn get_or_compute<E>(
+        &self,
+        turn: &Arc<TurnRecord>,
+        compute: impl FnOnce(&TurnRecord) -> Result<T, E>,
+    ) -> Result<Arc<T>, E> {
+        let key = Arc::as_ptr(turn) as usize;
+        if let Some(entry) = self.entries.lock().unwrap().get(&key) {
+            return Ok(entry.value.clone());
+        }
+        let value = Arc::new(compute(turn)?);
+        let mut entries = self.entries.lock().unwrap();
+        if entries.len() >= 1024 {
+            entries.retain(|_, entry| entry.turn.strong_count() > 0);
+        }
+        if entries.len() < 1024 {
+            // The weak reference holds the allocation address until eviction.
+            entries.insert(
+                key,
+                TurnMemoEntry {
+                    turn: Arc::downgrade(turn),
+                    value: value.clone(),
+                },
+            );
+        }
+        Ok(value)
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -391,6 +440,38 @@ impl std::hash::Hash for GameTimeline {
 #[cfg(test)]
 mod digest_tests {
     use super::*;
+
+    #[test]
+    fn turn_memo_reuses_shared_records_across_branches() {
+        let player = PlayerId::new(1);
+        let mut state = GameState::new(1, 1).unwrap();
+        state.add_player(crate::PlayerState::new(player)).unwrap();
+        let mut timeline = GameTimeline::new(state).unwrap();
+        let mut turn = timeline.begin_turn(player).unwrap();
+        turn.apply_step(RecordedAction::new("advance"), |_| Ok(()))
+            .unwrap();
+        timeline.commit_turn(turn).unwrap();
+
+        let memo = TurnMemo::default();
+        let branch = timeline.clone();
+        let record = &timeline.history().turns()[0];
+        let value = memo
+            .get_or_compute(record, |turn| Ok::<_, CoreError>(turn.steps.len()))
+            .unwrap();
+        let cached = memo
+            .get_or_compute(&branch.history().turns()[0], |_| {
+                Err(CoreError::TurnStateMismatch)
+            })
+            .unwrap();
+        assert!(Arc::ptr_eq(&value, &cached));
+        assert_eq!(*cached, 1);
+
+        let copy = Arc::new((**record).clone());
+        let independent = memo
+            .get_or_compute(&copy, |_| Ok::<_, CoreError>(2))
+            .unwrap();
+        assert_eq!(*independent, 2);
+    }
     #[test]
     fn identical_boards_with_different_history_have_distinct_identity() {
         let mut state = GameState::new(1, 1).unwrap();

@@ -21,7 +21,8 @@ pub use error::CoreError;
 pub use evaluation::PositionScoreRule;
 pub use fingerprint::fingerprint;
 pub use history::{
-    GameTimeline, History, RecordedAction, StepRecord, TransactionResult, TurnRecord, TurnSession,
+    GameTimeline, History, RecordedAction, StepRecord, TransactionResult, TurnMemo, TurnRecord,
+    TurnSession,
 };
 pub use ids::{AbilityId, ChoiceId, EntityId, EntityTypeId, PlayerId, TeamId};
 pub use information::InformationRule;

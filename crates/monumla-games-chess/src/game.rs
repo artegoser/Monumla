@@ -142,15 +142,17 @@ fn add_piece(
 
 #[derive(Clone)]
 pub struct ChessRules {
-    pieces: BTreeMap<EntityTypeId, Arc<dyn ChessPieceRule>>,
+    pieces: Arc<BTreeMap<EntityTypeId, Arc<dyn ChessPieceRule>>>,
     game_rules: GameRuleSet,
+    pub(crate) repetition: Arc<crate::outcome::RepetitionMemo>,
 }
 
 impl ChessRules {
     pub fn standard() -> Self {
         let mut rules = Self {
-            pieces: BTreeMap::new(),
+            pieces: Arc::default(),
             game_rules: GameRuleSet::new(),
+            repetition: Arc::default(),
         };
         rules.register(Pawn).expect("pawn type is unique");
         rules.register(Knight).expect("knight type is unique");
@@ -170,6 +172,7 @@ impl ChessRules {
         R: GameRule + 'static,
     {
         self.game_rules.register(rule);
+        self.repetition = Arc::default();
     }
 
     pub fn game_rule_count(&self) -> usize {
@@ -184,7 +187,8 @@ impl ChessRules {
         if self.pieces.contains_key(&entity_type) {
             return Err(ChessError::DuplicatePieceRule(entity_type));
         }
-        self.pieces.insert(entity_type, Arc::new(rule));
+        Arc::make_mut(&mut self.pieces).insert(entity_type, Arc::new(rule));
+        self.repetition = Arc::default();
         Ok(())
     }
 

@@ -5,9 +5,10 @@ use crate::{
 };
 use monumla_core::{
     EntityTypeId, GameOutcome, GameState, History, OutcomeRule, PlayerId, Position, RuleContext,
-    RuleError, StateValue, TurnRecord,
+    RuleError, StateValue, TurnMemo, TurnRecord,
 };
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 const HALF_MOVE_CLOCK: &str = "chess.halfmove_clock";
 pub(crate) const FULL_MOVE_NUMBER: &str = "chess.fullmove_number";
@@ -110,6 +111,12 @@ pub struct PositionKey {
     side_to_move: PlayerId,
     castling_rights: u8,
     en_passant_targets: Vec<Position>,
+}
+
+#[derive(Default)]
+pub(crate) struct RepetitionMemo {
+    initial: TurnMemo<PositionKey>,
+    recorded: TurnMemo<PositionKey>,
 }
 
 impl ChessRules {
@@ -374,7 +381,13 @@ impl ChessRules {
         state: &GameState,
         history: &History,
     ) -> Result<usize, ChessError> {
-        let target = self.position_key(state, history)?;
+        let last = previous_chess_record(history);
+        let target = if let Some(record) = last.filter(|turn| std::ptr::eq(&**state, &*turn.after))
+        {
+            self.recorded_key(record)?
+        } else {
+            Arc::new(self.position_key(state, history)?)
+        };
         if history.is_empty() {
             return Ok(1);
         }
@@ -382,22 +395,22 @@ impl ChessRules {
         let turns = history.turns();
         let mut count = 0;
         if let Some(first) = turns.first() {
-            if self.position_key_after(&first.before, None)? == target {
+            if self.initial_key(first)? == target {
                 count += 1;
             }
         }
         for turn in turns.iter().filter(|turn| turn_records_chess_move(turn)) {
-            if self.position_key_after(&turn.after, Some(turn))? == target {
+            if self.recorded_key(turn)? == target {
                 count += 1;
             }
         }
-        let current_is_recorded = if let Some(previous) = previous_chess_move(history) {
-            self.position_key_after(&previous.after, Some(previous))? == target
+        let current_is_recorded = if let Some(previous) = last {
+            self.recorded_key(previous)? == target
         } else if let Some(first) = turns.first() {
             // A terminal metadata turn may exist before any real chess move (for
             // example a PGN declared result). It does not make the unchanged
             // initial position occur a second time.
-            self.position_key_after(&first.before, None)? == target
+            self.initial_key(first)? == target
         } else {
             false
         };
@@ -420,7 +433,7 @@ impl ChessRules {
         let side = self.side_to_move(state)?.opponent().player();
         let mut seen = std::collections::BTreeSet::new();
         if let Some(first) = history.turns().first() {
-            let key = self.position_key_after(&first.before, None)?;
+            let key = self.initial_key(first)?;
             if key.side_to_move == side {
                 seen.insert(key);
             }
@@ -433,11 +446,23 @@ impl ChessRules {
             if self.side_to_move(&turn.after)?.player() != side {
                 continue;
             }
-            if !seen.insert(self.position_key_after(&turn.after, Some(turn))?) {
+            if !seen.insert(self.recorded_key(turn)?) {
                 return Ok(true);
             }
         }
         Ok(false)
+    }
+
+    fn initial_key(&self, turn: &Arc<TurnRecord>) -> Result<Arc<PositionKey>, ChessError> {
+        self.repetition
+            .initial
+            .get_or_compute(turn, |turn| self.position_key_after(&turn.before, None))
+    }
+
+    fn recorded_key(&self, turn: &Arc<TurnRecord>) -> Result<Arc<PositionKey>, ChessError> {
+        self.repetition.recorded.get_or_compute(turn, |turn| {
+            self.position_key_after(&turn.after, Some(turn))
+        })
     }
 
     /// Sound hot-path recognition of standard material-dead positions.
@@ -673,12 +698,15 @@ fn turn_records_chess_move(turn: &TurnRecord) -> bool {
 }
 
 fn previous_chess_move(history: &History) -> Option<&TurnRecord> {
+    previous_chess_record(history).map(AsRef::as_ref)
+}
+
+fn previous_chess_record(history: &History) -> Option<&Arc<TurnRecord>> {
     history
         .turns()
         .iter()
         .rev()
         .find(|turn| turn_records_chess_move(turn))
-        .map(AsRef::as_ref)
 }
 
 fn square_color(position: Position) -> bool {
