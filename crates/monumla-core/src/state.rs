@@ -158,6 +158,27 @@ impl StateSnapshot {
         }
         result
     }
+
+    fn update_existing_entity<T>(
+        &mut self,
+        id: EntityId,
+        update: impl FnOnce(&mut Board, &mut EntityState) -> T,
+    ) -> Result<T, CoreError> {
+        let entity = self
+            .data
+            .entities
+            .get_mut(&id)
+            .ok_or(CoreError::EntityNotFound(id))?;
+        let before = self
+            .entity_digest
+            .take()
+            .map(|digest| digest ^ Self::entity_entry_digest(id, entity));
+        let result = update(&mut self.data.board, entity);
+        if let Some(before) = before {
+            self.entity_digest = OnceLock::from(before ^ Self::entity_entry_digest(id, entity));
+        }
+        Ok(result)
+    }
 }
 impl PartialEq for StateSnapshot {
     fn eq(&self, other: &Self) -> bool {
@@ -291,12 +312,8 @@ impl GameState {
         id: EntityId,
         edit: impl FnOnce(&mut EntityState) -> T,
     ) -> Result<T, CoreError> {
-        self.snapshot_mut().update_entity(id, |data| {
-            data.entities
-                .get_mut(&id)
-                .map(edit)
-                .ok_or(CoreError::EntityNotFound(id))
-        })
+        self.snapshot_mut()
+            .update_existing_entity(id, |_, entity| edit(entity))
     }
 
     pub fn move_entity(&mut self, id: EntityId, to: Position) -> Result<(), CoreError> {
@@ -311,15 +328,13 @@ impl GameState {
             });
         }
 
-        self.snapshot_mut().update_entity(id, |data| {
-            data.board.clear(from, id)?;
-            data.board.place(to, id)?;
-            data.entities
-                .get_mut(&id)
-                .ok_or(CoreError::EntityNotFound(id))?
-                .position = to;
-            Ok(())
-        })
+        self.snapshot_mut()
+            .update_existing_entity(id, |board, entity| {
+                board.clear(from, id)?;
+                board.place(to, id)?;
+                entity.position = to;
+                Ok(())
+            })?
     }
 
     pub fn remove_entity(&mut self, id: EntityId) -> Result<EntityState, CoreError> {

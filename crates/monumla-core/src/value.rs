@@ -14,16 +14,23 @@ type Entries = BTreeMap<Cow<'static, str>, StateValue>;
 struct StateMapSnapshot {
     entries: Entries,
     digest: OnceLock<u128>,
+    reflexive: OnceLock<bool>,
 }
 
 static EMPTY: StateMapSnapshot = StateMapSnapshot {
     entries: BTreeMap::new(),
     digest: OnceLock::new(),
+    reflexive: OnceLock::new(),
 };
 
 impl PartialEq for StateMap {
     fn eq(&self, other: &Self) -> bool {
-        self.snapshot().entries == other.snapshot().entries
+        let left = self.snapshot();
+        let right = other.snapshot();
+        if std::ptr::eq(left, right) {
+            return self.is_reflexive();
+        }
+        left.entries == right.entries
     }
 }
 
@@ -48,6 +55,7 @@ impl<'de> Deserialize<'de> for StateMap {
             Self(Some(Arc::new(StateMapSnapshot {
                 entries,
                 digest: OnceLock::new(),
+                reflexive: OnceLock::new(),
             })))
         })
     }
@@ -112,6 +120,13 @@ impl StateMap {
             .get_or_init(|| crate::fingerprint(&snapshot.entries))
     }
 
+    pub(crate) fn is_reflexive(&self) -> bool {
+        let snapshot = self.snapshot();
+        *snapshot
+            .reflexive
+            .get_or_init(|| snapshot.entries.values().all(StateValue::is_reflexive))
+    }
+
     fn snapshot(&self) -> &StateMapSnapshot {
         self.0.as_deref().unwrap_or(&EMPTY)
     }
@@ -119,6 +134,7 @@ impl StateMap {
     fn entries_mut(&mut self) -> &mut Entries {
         let snapshot = Arc::make_mut(self.0.get_or_insert_with(Arc::default));
         snapshot.digest.take();
+        snapshot.reflexive.take();
         &mut snapshot.entries
     }
 }
@@ -136,6 +152,15 @@ pub enum StateValue {
 }
 
 impl StateValue {
+    fn is_reflexive(&self) -> bool {
+        match self {
+            Self::F64(number) => !number.is_nan(),
+            Self::List(values) => values.iter().all(Self::is_reflexive),
+            Self::Map(state) => state.is_reflexive(),
+            _ => true,
+        }
+    }
+
     pub fn as_bool(&self) -> Option<bool> {
         match self {
             Self::Bool(value) => Some(*value),
@@ -238,6 +263,20 @@ impl std::hash::Hash for StateValue {
 #[cfg(test)]
 mod sharing_tests {
     use super::*;
+
+    #[test]
+    fn equality_of_shared_maps_still_observes_nested_nan() {
+        let mut original = StateMap::new();
+        original.insert("items", StateValue::List(vec![StateValue::F64(0.0)]));
+        assert_eq!(original, original.clone());
+        let mut branch = original.clone();
+        let Some(StateValue::List(items)) = branch.get_mut("items") else {
+            panic!("expected an item list");
+        };
+        items[0] = StateValue::F64(f64::NAN);
+        assert_ne!(branch, branch.clone());
+        assert_eq!(original, original.clone());
+    }
 
     #[test]
     fn static_metadata_keys_have_the_same_content_as_owned_keys() {
