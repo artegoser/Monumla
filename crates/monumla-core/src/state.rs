@@ -217,6 +217,25 @@ impl StateSnapshot {
 }
 impl PartialEq for StateSnapshot {
     fn eq(&self, other: &Self) -> bool {
+        if std::ptr::eq(self, other)
+            && self
+                .validated
+                .get()
+                .is_some_and(|validation| validation.entity_maps_reflexive)
+        {
+            return self.data.turn.state.is_reflexive()
+                && self.data.ruleset_state.is_reflexive()
+                && self
+                    .data
+                    .players
+                    .values()
+                    .all(|player| player.state.is_reflexive())
+                && self
+                    .data
+                    .teams
+                    .values()
+                    .all(|team| team.state.is_reflexive());
+        }
         self.data == other.data
     }
 }
@@ -596,6 +615,28 @@ impl GameState {
 mod snapshot_tests {
     use super::*;
     use crate::{StateChange, StateDelta};
+
+    #[test]
+    fn certified_snapshot_equality_preserves_nonreflexive_metadata() {
+        let player = PlayerId::new(1);
+        let mut state = GameState::new(1, 1).unwrap();
+        state.add_player(PlayerState::new(player)).unwrap();
+        state.validate().unwrap();
+        assert_eq!(state, state.clone());
+        state.ruleset_state_mut().insert_static("value", f64::NAN);
+        state.validate().unwrap();
+        assert_ne!(state, state.clone());
+        state.ruleset_state_mut().remove("value");
+        assert_eq!(state, state.clone());
+        state
+            .players
+            .get_mut(&player)
+            .unwrap()
+            .state
+            .insert_static("value", f64::NAN);
+        state.validate().unwrap();
+        assert_ne!(state, state.clone());
+    }
 
     #[test]
     fn raw_edits_and_noncanonical_placements_get_revalidated() {
