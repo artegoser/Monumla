@@ -2,7 +2,12 @@ use crate::{
     CoreError, EntityData, EntityId, EntityState, EntityTypeId, GameState, PlayerData, PlayerId,
     PlayerState, Position, RulesetState, StateMap, TeamData, TeamId, TeamState, TurnState,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::{
+    fmt,
+    ops::{Deref, DerefMut},
+    sync::{Arc, OnceLock},
+};
 
 /// Non-authoritative semantic information intended for presentation layers.
 /// Gameplay correctness must never depend on these cues.
@@ -96,13 +101,110 @@ pub enum StateChange {
     },
 }
 
+#[derive(Clone)]
+pub struct StateDelta(DeltaStorage);
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct StateDelta {
+#[serde(rename = "StateDelta")]
+pub struct StateChanges {
     pub changes: Vec<StateChange>,
+}
+
+#[derive(Clone)]
+enum DeltaStorage {
+    Ready(StateChanges),
+    Deferred(Arc<DeferredDelta>),
+}
+
+struct DeferredDelta {
+    before: GameState,
+    after: GameState,
+    changes: OnceLock<StateChanges>,
+}
+
+impl DeferredDelta {
+    fn changes(&self) -> &StateChanges {
+        self.changes
+            .get_or_init(|| StateChanges::between(&self.before, &self.after))
+    }
 }
 
 impl StateDelta {
     pub fn between(before: &GameState, after: &GameState) -> Self {
+        Self(DeltaStorage::Ready(StateChanges::between(before, after)))
+    }
+
+    fn deferred(before: GameState, after: GameState) -> Self {
+        Self(DeltaStorage::Deferred(Arc::new(DeferredDelta {
+            before,
+            after,
+            changes: OnceLock::new(),
+        })))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.changes.is_empty()
+    }
+}
+
+impl Default for StateDelta {
+    fn default() -> Self {
+        Self(DeltaStorage::Ready(StateChanges::default()))
+    }
+}
+
+impl Deref for StateDelta {
+    type Target = StateChanges;
+
+    fn deref(&self) -> &Self::Target {
+        match &self.0 {
+            DeltaStorage::Ready(changes) => changes,
+            DeltaStorage::Deferred(delta) => delta.changes(),
+        }
+    }
+}
+
+impl DerefMut for StateDelta {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        if let DeltaStorage::Deferred(delta) = &self.0 {
+            self.0 = DeltaStorage::Ready(delta.changes().clone());
+        }
+        let DeltaStorage::Ready(changes) = &mut self.0 else {
+            unreachable!();
+        };
+        changes
+    }
+}
+
+impl PartialEq for StateDelta {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
+impl fmt::Debug for StateDelta {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("StateDelta")
+            .field("changes", &self.changes)
+            .finish()
+    }
+}
+
+impl Serialize for StateDelta {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        (**self).serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for StateDelta {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        StateChanges::deserialize(deserializer).map(|changes| Self(DeltaStorage::Ready(changes)))
+    }
+}
+
+impl StateChanges {
+    fn between(before: &GameState, after: &GameState) -> Self {
         let mut changes = Vec::new();
 
         if let Some(ids) = after.entity_edits_since(before) {
@@ -191,10 +293,6 @@ impl StateDelta {
         }
 
         Self { changes }
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.changes.is_empty()
     }
 }
 
@@ -330,11 +428,52 @@ impl Transaction {
 
     pub fn finish(self) -> Result<TransactionOutcome, CoreError> {
         self.working.validate()?;
-        let delta = StateDelta::between(&self.before, &self.working);
+        let delta = StateDelta::deferred(self.before, self.working.clone());
         Ok(TransactionOutcome {
             state: self.working,
             delta,
             presentation: self.presentation,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transaction_clones_share_pending_deltas_until_a_writer_changes_them() {
+        let player = PlayerId::new(1);
+        let id = EntityId::new(1);
+        let from = Position::new(0, 0);
+        let to = Position::new(1, 0);
+        let mut state = GameState::new(2, 1).unwrap();
+        state.add_player(PlayerState::new(player)).unwrap();
+        state
+            .add_entity(EntityState::new(id, EntityTypeId::new(1), player, from))
+            .unwrap();
+        state.validate().unwrap();
+
+        let mut transaction = Transaction::new(&state);
+        transaction.move_entity(id, to).unwrap();
+        let outcome = transaction.finish().unwrap();
+        let mut copy = outcome.delta.clone();
+        let DeltaStorage::Deferred(delta) = &outcome.delta.0 else {
+            panic!("transaction should record a pending delta");
+        };
+        assert!(delta.changes.get().is_none());
+        assert!(std::ptr::eq(&*copy, &*outcome.delta));
+        assert_eq!(outcome.delta, StateDelta::between(&state, &outcome.state));
+
+        copy.changes.clear();
+        assert!(copy.is_empty());
+        assert_eq!(
+            outcome.delta.changes,
+            [StateChange::EntityMoved {
+                entity: id,
+                from,
+                to
+            }]
+        );
     }
 }

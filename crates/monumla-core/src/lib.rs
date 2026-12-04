@@ -45,7 +45,9 @@ pub use state::{
     EntityData, EntityState, GameState, PlayerData, PlayerState, PlayerStore, RulesetState,
     TeamData, TeamState, TeamStore, TurnData, TurnState,
 };
-pub use transaction::{PresentationCue, StateChange, StateDelta, Transaction, TransactionOutcome};
+pub use transaction::{
+    PresentationCue, StateChange, StateChanges, StateDelta, Transaction, TransactionOutcome,
+};
 pub use value::{StateMap, StateValue};
 
 #[cfg(test)]
