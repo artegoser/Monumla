@@ -292,3 +292,18 @@ The shared board masks and tactical choice generation reduced legality and inter
 The `fb57516` candidate won five of six 250 ms games against `b07f0a4` by checkmate. The remaining game reached the 140-ply limit. Both games finished in two opening pairs. The small pilot still leaves playing strength uncertain.
 
 `abe5cb8` proves some quiescence cutoffs from the shared control score and an ordinary legal quiet move. The four measured chess fixtures preserved completed depth, scores, principal variations and ranked lines. Node counts shifted from 3,088 to 3,144 in Italian and from 2,416 to 2,517 in central knights. The six-position native suite reached 6.10–9.31% of Stockfish's node rate. The benchmark remains open at 50% per position.
+
+`c198263` includes shared state validation, typed entity edits, persistent history prefixes and cheaper search caches. Against `e088749`, the native depth-three comparisons ran 1.08–1.18× as fast across the three middlegame fixtures and the rook ending. All four preserved depth, nodes, scores, principal variations, ranked lines and stop reasons. The 15-case native comparison of the history prototype preserved the same fields on every fixture. The empty 19×19 Go wall times varied substantially. A fixed-work profile of the same Go game recorded 10.84 billion instructions before and 10.83 billion after sharing the history prefix.
+
+| Position | Monumla NPS | Stockfish 19 NPS | Ratio |
+|---|---:|---:|---:|
+| Initial | 123,869 | 798,432 | 15.51% |
+| Italian | 87,077 | 698,072 | 12.47% |
+| Central knights | 104,062 | 794,077 | 13.10% |
+| Queenside | 74,325 | 700,000 | 10.62% |
+| Kiwipete | 90,710 | 758,943 | 11.95% |
+| Rook ending | 133,599 | 1,559,820 | 8.57% |
+
+The `c198263` build won seven games by checkmate against `b07f0a4` at 250 ms per move. The eighth game hit the 160-ply limit. Three swapped-color pairs finished, and the conservative paired 95% score interval was 29.2–100%. The result leaves the playing-strength change uncertain.
+
+The fixed-work comparison, Stockfish report and paired matches are saved under `target/monumla-bench/chess-throughput-dec/shared-history-view-*`.
