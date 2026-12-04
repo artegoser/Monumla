@@ -1,6 +1,7 @@
 //! Standard chess rules implemented on top of `monumla-core`.
 #![forbid(unsafe_code)]
 
+mod attack_masks;
 #[cfg(test)]
 mod attack_tests;
 #[cfg(test)]

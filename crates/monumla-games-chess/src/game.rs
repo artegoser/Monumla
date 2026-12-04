@@ -1,4 +1,5 @@
 use crate::{
+    attack_masks::AttackMasks,
     piece::{has_moved, set_has_moved},
     pieces::king::castling_moves,
     Bishop, ChessError, ChessMoveKind, ChessPieceContext, ChessPieceRule, ChessSide, King, Knight,
@@ -153,6 +154,7 @@ pub(crate) struct KingSafety {
     pub(crate) side: ChessSide,
     pub(crate) square: Position,
     pub(crate) in_check: bool,
+    masks: Option<AttackMasks>,
 }
 
 impl ChessRules {
@@ -352,10 +354,19 @@ impl ChessRules {
         side: ChessSide,
     ) -> Result<KingSafety, ChessError> {
         let square = state.entity(self.king(state, side)?)?.position;
+        let masks = self
+            .has_standard_pieces()
+            .then(|| AttackMasks::from_state(state))
+            .flatten();
+        let in_check = match &masks {
+            Some(masks) => masks.attacked(side.opponent(), square),
+            None => self.is_square_attacked(state, side.opponent(), square)?,
+        };
         Ok(KingSafety {
             side,
             square,
-            in_check: self.is_square_attacked(state, side.opponent(), square)?,
+            in_check,
+            masks,
         })
     }
 
@@ -407,7 +418,7 @@ impl ChessRules {
         let standard = self.has_standard_pieces();
         let (fixed_king, normal_moves_safe) =
             if standard && actor.entity_type != KING && !moves.is_empty() {
-                let cached = safety.filter(|assessment| assessment.side == side);
+                let cached = safety.as_ref().filter(|assessment| assessment.side == side);
                 let square = match cached {
                     Some(assessment) => assessment.square,
                     None => state.entity(self.king(state, side)?)?.position,
@@ -424,6 +435,7 @@ impl ChessRules {
                         side,
                         square,
                         in_check,
+                        masks: None,
                     });
                     !in_check
                 };
@@ -433,24 +445,38 @@ impl ChessRules {
             };
         let mut found = false;
         let mut scratch = state.clone();
+        let assessment = safety.as_ref().filter(|assessment| assessment.side == side);
+        let masks = assessment.and_then(|assessment| assessment.masks.as_ref());
         for movement in moves {
-            if let Some(captured) = movement.capture {
-                if state.entity(captured)?.entity_type == KING {
-                    continue;
-                }
+            let captured = movement.capture.map(|id| state.entity(id)).transpose()?;
+            if captured.is_some_and(|entity| entity.entity_type == KING) {
+                continue;
             }
             // Built-in attack rules read placement and ownership during this
             // probe. The ordinary move still records metadata and reactions.
             let checked = if normal_moves_safe && movement.kind == ChessMoveKind::Normal {
                 false
             } else if standard && !matches!(movement.kind, ChessMoveKind::Castle { .. }) {
-                scratch.inspect_move(entity, movement.to, movement.capture, |after| {
-                    if let Some(square) = fixed_king {
-                        self.is_square_attacked(after, side.opponent(), square)
-                    } else {
-                        self.in_check(after, side)
-                    }
-                })?
+                match (masks, assessment) {
+                    (Some(masks), Some(assessment)) => masks.attacked_after_move(
+                        side.opponent(),
+                        if actor.entity_type == KING {
+                            movement.to
+                        } else {
+                            assessment.square
+                        },
+                        movement.from,
+                        movement.to,
+                        captured.map(|entity| entity.position),
+                    ),
+                    _ => scratch.inspect_move(entity, movement.to, movement.capture, |after| {
+                        if let Some(square) = fixed_king {
+                            self.is_square_attacked(after, side.opponent(), square)
+                        } else {
+                            self.in_check(after, side)
+                        }
+                    })?,
+                }
             } else {
                 let mut candidate = state.clone();
                 self.apply_move_unchecked(&mut candidate, &movement)?;

@@ -6,6 +6,7 @@ mod board;
 mod error;
 mod evaluation;
 mod fingerprint;
+mod grid_mask;
 mod history;
 mod ids;
 mod information;
@@ -20,6 +21,7 @@ pub use board::{Board, Position};
 pub use error::CoreError;
 pub use evaluation::PositionScoreRule;
 pub use fingerprint::fingerprint;
+pub use grid_mask::{Grid64, Ray64};
 pub use history::{
     GameTimeline, History, RecordedAction, StepRecord, TransactionResult, TurnMemo, TurnRecord,
     TurnSession,

@@ -1,9 +1,9 @@
-mod bishop;
+pub(crate) mod bishop;
 pub(crate) mod king;
-mod knight;
+pub(crate) mod knight;
 pub(crate) mod pawn;
 mod queen;
-mod rook;
+pub(crate) mod rook;
 
 pub use bishop::Bishop;
 pub use king::King;

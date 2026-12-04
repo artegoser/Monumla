@@ -6,7 +6,7 @@ use monumla_core::{
     EntityPresentation, EntityRule, EntityRuleContext, EntityTypeId, Position, RuleError,
 };
 
-const OFFSETS: [(i16, i16); 8] = [
+pub(crate) const OFFSETS: [(i16, i16); 8] = [
     (1, 2),
     (2, 1),
     (2, -1),
