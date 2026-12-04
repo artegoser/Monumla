@@ -286,3 +286,9 @@ The shared build at `bef27e4` reached 3.03–4.65% of Stockfish's node rate. The
 `502cd83` reuses king safety across ordinary legal move generation. The three timed depth-three positions ran 1.09–1.12× as fast with identical node counts, scores and lines. The six-position Stockfish comparison ranged from 3.44% in the rook ending to 5.88% in the initial position. Sharing the turn log and reusing outcome status in `5c03cd1` saved another 2.1–2.9% of median time in the three depth-three positions.
 
 A six-game paired pilot at 250 ms per move compared the shared state-identity prototype with `b07f0a4`. The prototype won four games by checkmate, and two games reached the 120-ply limit. Only one swapped-color pair finished, so the pilot leaves the playing-strength change uncertain.
+
+The shared board masks and tactical choice generation reduced legality and interaction work. The native matrix for `19b5407` ran the three depth-three chess cases 5.45–6.09× as fast as `b07f0a4` with the same scores and ranked lines. The empty 19×19 Go case was 7.8% slower in that matrix. After `211c172` cached board occupancy and placement identity, a paired rerun recovered the earlier Go timing range with the same nodes, score and lines. The observed timings varied across repetitions.
+
+The `fb57516` candidate won five of six 250 ms games against `b07f0a4` by checkmate. The remaining game reached the 140-ply limit. Both games finished in two opening pairs. The small pilot still leaves playing strength uncertain.
+
+`abe5cb8` proves some quiescence cutoffs from the shared control score and an ordinary legal quiet move. The four measured chess fixtures preserved completed depth, scores, principal variations and ranked lines. Node counts shifted from 3,088 to 3,144 in Italian and from 2,416 to 2,517 in central knights. The six-position native suite reached 6.10–9.31% of Stockfish's node rate. The benchmark remains open at 50% per position.
