@@ -3,6 +3,7 @@
 //! implement SearchDomain, move ordering, or a search adapter. Optional position
 //! estimates and hidden-information constraints are ordinary ruleset knowledge.
 use crate::{fingerprint, NodeRole, Quiescence, SearchDomain};
+use foldhash::fast::{FixedState, RandomState};
 use monumla_core::{
     ChoiceId, ChoiceInput, ChoiceSummary, DirectMove, GameOutcome, GameState, GameTimeline,
     InteractionDriver, InteractionError, InteractionRules, PlayerId, Position, RuleContext,
@@ -10,11 +11,11 @@ use monumla_core::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    cell::{Cell, OnceCell},
-    collections::{hash_map::DefaultHasher, BTreeMap, HashMap, HashSet},
-    hash::{Hash, Hasher},
+    cell::{Cell, OnceCell, RefCell},
+    collections::{BTreeMap, HashMap, HashSet},
+    hash::BuildHasher,
     rc::Rc,
-    sync::{Arc, Mutex},
+    sync::Arc,
 };
 
 mod evaluation;
@@ -109,10 +110,10 @@ impl std::fmt::Debug for RuntimeAction {
 pub struct RuntimeDomain {
     registry: RuleRegistry,
     factory: Rc<Factory>,
-    interactions: Mutex<HashMap<u128, Rc<PreparedInteraction>>>,
-    outcomes: Mutex<HashMap<u128, Option<GameOutcome>>>,
-    cache: Mutex<HashMap<u128, Vec<RuntimeAction>>>,
-    weights: Mutex<BTreeMap<EntityFeatures, i32>>,
+    interactions: RefCell<HashMap<u128, Rc<PreparedInteraction>, RandomState>>,
+    outcomes: RefCell<HashMap<u128, Option<GameOutcome>, RandomState>>,
+    cache: RefCell<HashMap<u128, Vec<RuntimeAction>, RandomState>>,
+    weights: RefCell<BTreeMap<EntityFeatures, i32>>,
     pub information_memory:
         std::cell::RefCell<crate::InformationMemory<RuntimeAction, GameTimeline>>,
 }
@@ -124,10 +125,10 @@ impl RuntimeDomain {
         Self {
             registry,
             factory: Rc::new(factory),
-            interactions: Mutex::new(HashMap::new()),
-            outcomes: Mutex::new(HashMap::new()),
-            cache: Mutex::new(HashMap::new()),
-            weights: Mutex::new(BTreeMap::new()),
+            interactions: RefCell::default(),
+            outcomes: RefCell::default(),
+            cache: RefCell::default(),
+            weights: RefCell::default(),
             information_memory: std::cell::RefCell::new(crate::InformationMemory::new()),
         }
     }
@@ -136,7 +137,7 @@ impl RuntimeDomain {
         position: &GameTimeline,
     ) -> Result<Option<GameOutcome>, InteractionError> {
         let key = position.semantic_digest();
-        if let Some(outcome) = self.outcomes.lock().unwrap().get(&key) {
+        if let Some(outcome) = self.outcomes.borrow().get(&key) {
             return Ok(outcome.clone());
         }
         let outcome = self
@@ -146,7 +147,7 @@ impl RuntimeDomain {
                 Some(position.history()),
             ))
             .map_err(|e| InteractionError::RuleViolation(e.to_string()))?;
-        let mut outcomes = self.outcomes.lock().unwrap();
+        let mut outcomes = self.outcomes.borrow_mut();
         if outcomes.len() >= 256 {
             outcomes.clear();
         }
@@ -158,7 +159,7 @@ impl RuntimeDomain {
         position: &GameTimeline,
     ) -> Result<Rc<PreparedInteraction>, InteractionError> {
         let key = position.semantic_digest();
-        if let Some(interaction) = self.interactions.lock().unwrap().get(&key) {
+        if let Some(interaction) = self.interactions.borrow().get(&key) {
             return Ok(interaction.clone());
         }
         let player = active(position.current())?;
@@ -170,7 +171,7 @@ impl RuntimeDomain {
             summary: OnceCell::new(),
             control_score: Cell::new(None),
         });
-        let mut interactions = self.interactions.lock().unwrap();
+        let mut interactions = self.interactions.borrow_mut();
         if interactions.len() >= 16 {
             interactions.clear();
         }
@@ -334,7 +335,7 @@ impl SearchDomain for RuntimeDomain {
     }
     fn actions(&self, position: &GameTimeline) -> Result<Vec<RuntimeAction>, Self::Error> {
         let key = position.semantic_digest();
-        if let Some(actions) = self.cache.lock().unwrap().get(&key) {
+        if let Some(actions) = self.cache.borrow().get(&key) {
             return Ok(actions.clone());
         }
         if self.outcome(position)?.is_some() {
@@ -362,7 +363,7 @@ impl SearchDomain for RuntimeDomain {
         Some(position.semantic_digest())
     }
     fn first_action(&self, position: &GameTimeline) -> Result<Option<RuntimeAction>, Self::Error> {
-        if let Some(actions) = self.cache.lock().unwrap().get(&position.semantic_digest()) {
+        if let Some(actions) = self.cache.borrow().get(&position.semantic_digest()) {
             return Ok(actions.first().cloned());
         }
         let mut first = None;
@@ -376,9 +377,8 @@ impl SearchDomain for RuntimeDomain {
         Ok(first)
     }
     fn action_key(&self, action: &RuntimeAction) -> Option<u64> {
-        let mut hasher = DefaultHasher::new();
-        action.input.hash(&mut hasher);
-        Some(hasher.finish())
+        const HASHER: FixedState = FixedState::with_seed(0x9e37_79b9_7f4a_7c15);
+        Some(HASHER.hash_one(&action.input))
     }
     fn action_priority(&self, position: &GameTimeline, action: &RuntimeAction) -> i32 {
         if let Some(movement) = action.direct_move {
@@ -387,7 +387,7 @@ impl SearchDomain for RuntimeDomain {
             let Some(victim) = movement.removed.and_then(|id| before.entities.get(&id)) else {
                 return 0;
             };
-            let weights = self.weights.lock().unwrap();
+            let weights = self.weights.borrow();
             let utility = |entity| {
                 weights
                     .get(&entity_features(entity))
@@ -410,7 +410,7 @@ impl SearchDomain for RuntimeDomain {
             return gain * 16 - cost;
         }
         action.turn.as_ref().map_or(0, |turn| {
-            let weights = self.weights.lock().unwrap();
+            let weights = self.weights.borrow();
             let utility = |entity: &monumla_core::EntityState| {
                 weights
                     .get(&entity_features(entity))
@@ -473,8 +473,7 @@ impl SearchDomain for RuntimeDomain {
         }
         let cached = self
             .cache
-            .lock()
-            .unwrap()
+            .borrow()
             .get(&position.semantic_digest())
             .cloned();
         if let Some(actions) = cached {

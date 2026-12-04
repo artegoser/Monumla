@@ -1,5 +1,6 @@
 //! Bounded reusable tables, ordering statistics and completed root results.
 use crate::{table::Table, SearchResult, SearchVariation};
+use foldhash::fast::RandomState;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -23,10 +24,10 @@ pub struct SearchMemory<A, P> {
     pub(crate) table: Table<A>,
     pub(crate) quiet_table: Table<A>,
     pub(crate) killers: Vec<Vec<A>>,
-    pub(crate) history: HashMap<u64, u32>,
+    pub(crate) history: HashMap<u64, u32, RandomState>,
     pub(crate) frontier: Option<RootFrontier<A>>,
-    pub(crate) partial_iterations: HashMap<u128, (u16, Vec<SearchVariation<A>>)>,
-    pub(crate) results: HashMap<u128, SearchResult<A>>,
+    pub(crate) partial_iterations: HashMap<u128, (u16, Vec<SearchVariation<A>>), RandomState>,
+    pub(crate) results: HashMap<u128, SearchResult<A>, RandomState>,
     pub(crate) perspective: Option<P>,
     pub(crate) policy: Option<(u8, usize, bool)>,
     pub(crate) capacity: usize,
@@ -38,10 +39,10 @@ impl<A: Clone, P> SearchMemory<A, P> {
             table: Table::new(capacity),
             quiet_table: Table::new(capacity / 4),
             killers: vec![Vec::new(); 322],
-            history: HashMap::new(),
-            results: HashMap::new(),
+            history: HashMap::default(),
+            results: HashMap::default(),
             frontier: None,
-            partial_iterations: HashMap::new(),
+            partial_iterations: HashMap::default(),
             perspective: None,
             policy: None,
             capacity,

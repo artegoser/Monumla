@@ -117,6 +117,7 @@ dependencies = [
 name = "monumla-search"
 version = "0.1.0"
 dependencies = [
+ "foldhash",
  "monumla-core",
  "serde",
  "thiserror",

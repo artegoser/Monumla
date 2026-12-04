@@ -14,6 +14,26 @@ fn same_outcome(a: &TurnSession, b: &TurnSession) -> bool {
             .all(|(x, y)| x.action.kind == y.action.kind && x.action.data == y.action.data)
 }
 
+fn deferred(
+    choice: &monumla_core::Choice,
+    key: u128,
+    tactical_list: bool,
+) -> Option<RuntimeAction> {
+    let effects = choice.direct_move?;
+    Some(RuntimeAction {
+        input: TurnInput {
+            choices: vec![ChoiceInput::from(choice)],
+        },
+        position_key: Some(key),
+        turn: None,
+        direct_move: Some(DeferredMove {
+            effects,
+            choice: choice.id,
+            tactical_list,
+        }),
+    })
+}
+
 impl RuntimeDomain {
     pub(super) fn enumerate(
         &self,
@@ -31,6 +51,29 @@ impl RuntimeDomain {
         mut finish: impl FnMut(RuntimeAction) -> Result<bool, InteractionError>,
     ) -> Result<(), InteractionError> {
         let key = position.semantic_digest();
+        let is_presentation = |choice: &monumla_core::Choice| {
+            choice.purpose == monumla_core::ChoicePurpose::Presentation
+        };
+        if driver
+            .interaction()
+            .choices
+            .iter()
+            .all(|choice| is_presentation(choice) || choice.direct_move.is_some())
+        {
+            for action in driver
+                .interaction()
+                .choices
+                .iter()
+                .filter(|choice| !is_presentation(choice))
+                .filter_map(|choice| deferred(choice, key, tactical_list))
+            {
+                if !finish(action)? {
+                    break;
+                }
+            }
+            return Ok(());
+        }
+
         let mut stack = vec![(driver, Vec::new())];
         let mut visited = HashSet::new();
         let mut outcomes: HashMap<u128, Representatives> = HashMap::new();
@@ -55,23 +98,12 @@ impl RuntimeDomain {
                 continue;
             }
             for choice in &driver.interaction().choices {
-                if choice.purpose == monumla_core::ChoicePurpose::Presentation {
+                if is_presentation(choice) {
                     continue;
                 }
                 if path.is_empty() {
-                    if let Some(movement) = choice.direct_move {
-                        if !finish(RuntimeAction {
-                            input: TurnInput {
-                                choices: vec![ChoiceInput::from(choice)],
-                            },
-                            position_key: Some(key),
-                            turn: None,
-                            direct_move: Some(DeferredMove {
-                                effects: movement,
-                                choice: choice.id,
-                                tactical_list,
-                            }),
-                        })? {
+                    if let Some(action) = deferred(choice, key, tactical_list) {
+                        if !finish(action)? {
                             return Ok(());
                         }
                         continue;
@@ -150,21 +182,23 @@ impl RuntimeDomain {
         &self,
         position: &GameTimeline,
         key: u128,
-        results: Vec<RuntimeAction>,
+        mut results: Vec<RuntimeAction>,
     ) -> Result<Vec<RuntimeAction>, InteractionError> {
         // Immediate losing declarations (for example resignation) are dominated
         // when an ordinary legal continuation exists. This uses outcomes only.
-        let mut losing = Vec::new();
-        let mut live = Vec::new();
-        for action in results {
-            if self.losing_declaration(position, &action)? {
-                losing.push(action);
-            } else {
-                live.push(action);
+        if results.iter().any(|action| action.direct_move.is_none()) {
+            let mut losing = Vec::new();
+            let mut live = Vec::new();
+            for action in results {
+                if self.losing_declaration(position, &action)? {
+                    losing.push(action);
+                } else {
+                    live.push(action);
+                }
             }
+            results = if live.is_empty() { losing } else { live };
         }
-        let results = if live.is_empty() { losing } else { live };
-        let mut cache = self.cache.lock().unwrap();
+        let mut cache = self.cache.borrow_mut();
         if cache.len() >= 16 || cache.values().map(Vec::len).sum::<usize>() + results.len() > 2048 {
             cache.clear();
         }

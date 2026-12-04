@@ -4,16 +4,12 @@ use super::*;
 impl RuntimeDomain {
     /// Inferred control utility for diagnostics; no game-specific values.
     pub fn inferred_value(&self, entity: &monumla_core::EntityState) -> Option<i32> {
-        self.weights
-            .lock()
-            .unwrap()
-            .get(&entity_features(entity))
-            .copied()
+        self.weights.borrow().get(&entity_features(entity)).copied()
     }
     pub(super) fn learn(&self, position: &GameTimeline) -> Result<(), InteractionError> {
         let state = position.current();
         let known = {
-            let weights = self.weights.lock().unwrap();
+            let weights = self.weights.borrow();
             state
                 .entities
                 .values()
@@ -39,7 +35,7 @@ impl RuntimeDomain {
                 critical.insert(entity.id);
             }
         }
-        let mut weights = self.weights.lock().unwrap().clone();
+        let mut weights = self.weights.borrow().clone();
         for entity in state.entities.values() {
             if weights.contains_key(&entity_features(entity)) {
                 continue;
@@ -115,7 +111,7 @@ impl RuntimeDomain {
                 100 + (mobility.min(32) as i32) * 35,
             );
         }
-        *self.weights.lock().unwrap() = weights;
+        *self.weights.borrow_mut() = weights;
         Ok(())
     }
     pub(super) fn evaluate_features(
@@ -176,7 +172,7 @@ impl RuntimeDomain {
                 })
         };
         let weighted_control = |missing_weight| {
-            let weights = self.weights.lock().unwrap();
+            let weights = self.weights.borrow();
             let width = i32::from(state.board.width()) - 1;
             let height = i32::from(state.board.height()) - 1;
             state.entities.values().try_fold(0, |score, entity| {
