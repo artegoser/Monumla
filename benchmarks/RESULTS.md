@@ -245,3 +245,30 @@ All six chess gains have non-overlapping observed ranges and enter the gain-only
 Callgrind on the identical saved 2,879-node chess request reports **5,593,119,107 → 4,544,791,267** process instruction references, about **18.7% fewer**, with identical results. [The profile report](profiling.json) retains the matched comparison. Separate native hook instrumentation measured **524.10 → 423.10 ms** on the same search; named V8 profiles are also retained. These diagnostics are separate from the uninstrumented timing matrix. Raw matrices, profiles, request replay, source-patch mapping and frozen artifact checksums remain under ignored `target/monumla-bench/attack-query-*`.
 
 Verification passed: **233 release Rust tests**, all **three slow perft gates**, warning-free Clippy, Svelte checks, the production build, **100 desktop/mobile browser tests**, and native/WASM compatibility checks on Rust **1.80.0**. The browser WASM checksum exactly matches the measured candidate.
+
+## Battleship shot handling and chess rule lookups (2026-12-04)
+
+`189edb1` validates each Battleship shot directly and counts damaged decks from existing shot records. `61aa7aa` reuses borrowed chess entities in attack checks and limits en passant probes to the capturing rank.
+
+The paired release comparisons use Rust 1.99.1, Node 24.13.1, CPU 5, at least five warmup pairs and 1,000 ms of warmup work per binary, followed by nine alternating measured pairs. The Battleship comparison is `e9e2dc6` → `189edb1`. The chess comparison is `189edb1` → `61aa7aa`. Both candidates were frozen from the corresponding source patches before commit. All six positions preserve completed and selective depth, nodes, score, principal variation, ranked lines, stop reason, and sample counts in native and WASM.
+
+| Position | Native median, ms | WASM median, ms |
+|---|---:|---:|
+| Battleship setup | 160.0 → 47.7 | 220.0 → 56.3 |
+| Battleship ready | 556.8 → 186.7 | 655.3 → 198.2 |
+| Battleship twelve shots | 631.0 → 216.2 | 760.8 → 227.7 |
+| Chess Italian | 422.7 → 392.2 | 538.4 → 499.0 |
+| Chess central knights | 363.0 → 340.8 | 460.8 → 429.2 |
+| Chess queenside | 231.6 → 214.2 | 302.3 → 277.4 |
+
+In a separate 100 ms native run on CPU 6, the median layout counts increased from 31 to 86 in setup, 10 to 31 after both fleets were ready, and 16 to 47 after twelve shots. Layout counts measure completed sampling work. The sample chains can be correlated.
+
+`a86fa7e` adds quiet check evasions to tactical horizon search. On the regression fixture a depth-one probe of `Rxe7+` now includes `Kd8` and reaches the same score as an explicit depth-two search with quiescence disabled. In the 200 and 700 ms native probes, all three opening positions retained their baseline completed depths. The central-knights recommendation at depth three changed from `c5` to `c6`. Its longer line follows `Qa5+` through the quiet block `Nc3`.
+
+Compared with the speed-only chess build, the WASM search at depth three took 11.6% longer in the Italian and 11.0% longer in central knights. Queenside was within 0.1%. These runs include different search work.
+
+The final candidate scored **5 wins, 1 draw, 2 losses** against `e9e2dc6` in eight games at 250 ms per move. All four swapped-color opening pairs finished. The conservative paired 95% score interval spans 11.2–99.3%, so the pilot leaves the playing-strength change uncertain.
+
+Verification covered the release Rust workspace, all three slow chess perft tests, Clippy, formatting, the web production build, Svelte diagnostics, 10 server tests and 70 desktop/mobile browser search tests.
+
+Raw comparisons and the frozen executables are under `target/monumla-bench/engine-dec/`.
