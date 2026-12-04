@@ -394,27 +394,22 @@ impl ChessRules {
         entity: EntityId,
         safety: &mut Option<KingSafety>,
     ) -> Result<Vec<PseudoMove>, ChessError> {
-        let mut legal = Vec::new();
-        self.visit_legal_moves(state, history, entity, safety, |movement| {
-            legal.push(movement);
-            true
-        })?;
-        Ok(legal)
+        self.legal_moves_up_to(state, history, entity, safety, usize::MAX)
     }
-    /// Stop once the caller has the required legal witness. Full generation and
-    /// mate/stalemate checks use the same legality predicate.
-    fn visit_legal_moves(
+
+    /// Reuse the pseudo-move buffer and stop early for a legal-move witness.
+    fn legal_moves_up_to(
         &self,
         state: &GameState,
         history: Option<&History>,
         entity: EntityId,
         safety: &mut Option<KingSafety>,
-        mut visit: impl FnMut(PseudoMove) -> bool,
-    ) -> Result<bool, ChessError> {
+        limit: usize,
+    ) -> Result<Vec<PseudoMove>, ChessError> {
         let actor = state.entity(entity)?;
         let side =
             ChessSide::from_player(actor.owner).ok_or(ChessError::UnknownSide(actor.owner))?;
-        let moves = self.pseudo_moves_with_history(state, history, entity)?;
+        let mut moves = self.pseudo_moves_with_history(state, history, entity)?;
         let standard = self.has_standard_pieces();
         let (fixed_king, normal_moves_safe) =
             if standard && actor.entity_type != KING && !moves.is_empty() {
@@ -443,11 +438,12 @@ impl ChessRules {
             } else {
                 (None, false)
             };
-        let mut found = false;
-        let mut scratch = state.clone();
+        let mut legal = 0;
+        let mut scratch = None;
         let assessment = safety.as_ref().filter(|assessment| assessment.side == side);
         let masks = assessment.and_then(|assessment| assessment.masks.as_ref());
-        for movement in moves {
+        for index in 0..moves.len() {
+            let movement = moves[index];
             let captured = movement.capture.map(|id| state.entity(id)).transpose()?;
             if captured.is_some_and(|entity| entity.entity_type == KING) {
                 continue;
@@ -469,13 +465,18 @@ impl ChessRules {
                         movement.to,
                         captured.map(|entity| entity.position),
                     ),
-                    _ => scratch.inspect_move(entity, movement.to, movement.capture, |after| {
-                        if let Some(square) = fixed_king {
-                            self.is_square_attacked(after, side.opponent(), square)
-                        } else {
-                            self.in_check(after, side)
-                        }
-                    })?,
+                    _ => scratch.get_or_insert_with(|| state.clone()).inspect_move(
+                        entity,
+                        movement.to,
+                        movement.capture,
+                        |after| {
+                            if let Some(square) = fixed_king {
+                                self.is_square_attacked(after, side.opponent(), square)
+                            } else {
+                                self.in_check(after, side)
+                            }
+                        },
+                    )?,
                 }
             } else {
                 let mut candidate = state.clone();
@@ -483,13 +484,15 @@ impl ChessRules {
                 self.in_check(&candidate, side)?
             };
             if !checked {
-                found = true;
-                if !visit(movement) {
+                moves[legal] = movement;
+                legal += 1;
+                if legal == limit {
                     break;
                 }
             }
         }
-        Ok(found)
+        moves.truncate(legal);
+        Ok(moves)
     }
 
     fn could_uncover_check(
@@ -528,7 +531,10 @@ impl ChessRules {
         safety: &mut Option<KingSafety>,
     ) -> Result<bool, ChessError> {
         for entity in state.entities.values().filter(|e| e.owner == side.player()) {
-            if self.visit_legal_moves(state, history, entity.id, safety, |_| false)? {
+            if !self
+                .legal_moves_up_to(state, history, entity.id, safety, 1)?
+                .is_empty()
+            {
                 return Ok(true);
             }
         }
@@ -556,10 +562,7 @@ impl ChessRules {
             .values()
             .filter(|entity| entity.owner == side.player())
         {
-            self.visit_legal_moves(state, history, entity.id, &mut safety, |movement| {
-                legal.push(movement);
-                true
-            })?;
+            legal.extend(self.legal_moves_with_safety(state, history, entity.id, &mut safety)?);
         }
         Ok(legal)
     }
