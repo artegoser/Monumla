@@ -253,6 +253,15 @@ pub trait InteractionRules {
         Ok(None)
     }
 
+    /// Optional subset of ordinary starting choices that reaches every
+    /// tactical turn. Continuations still use the full ordinary choices.
+    fn tactical_choices(
+        &self,
+        _turn: &TurnSession,
+    ) -> Result<Option<Vec<ChoiceSpec>>, InteractionError> {
+        Ok(None)
+    }
+
     /// An immediate threat that must be answered with a legal response, even
     /// when the response has no material effects (for example a chess check).
     fn requires_response(&self, _turn: &TurnSession) -> Result<bool, InteractionError> {
@@ -285,16 +294,36 @@ pub struct InteractionDriver<R> {
 
 impl<R: InteractionRules> InteractionDriver<R> {
     pub fn new(rules: R, turn: TurnSession) -> Result<Self, InteractionError> {
-        let mut driver = Self {
+        let draft = StateMap::new();
+        let choices = rules.choices(&turn, &draft)?;
+        Ok(Self::with_choices(rules, turn, draft, choices))
+    }
+
+    pub fn with_tactical_choices(
+        rules: R,
+        turn: TurnSession,
+    ) -> Result<Option<Self>, InteractionError> {
+        Ok(rules
+            .tactical_choices(&turn)?
+            .map(|choices| Self::with_choices(rules, turn, StateMap::new(), choices)))
+    }
+
+    fn with_choices(
+        rules: R,
+        turn: TurnSession,
+        draft: StateMap,
+        choices: Vec<ChoiceSpec>,
+    ) -> Self {
+        let mut issuer = ChoiceIssuer::default();
+        let current = std::sync::Arc::new(issuer.issue(choices));
+        Self {
             rules,
             turn,
-            draft: StateMap::new(),
-            issuer: ChoiceIssuer::default(),
-            current: std::sync::Arc::default(),
+            draft,
+            issuer,
+            current,
             finished: false,
-        };
-        driver.refresh()?;
-        Ok(driver)
+        }
     }
 
     pub fn interaction(&self) -> &Interaction {
@@ -432,6 +461,13 @@ impl<R: InteractionRules + ?Sized> InteractionRules for std::sync::Arc<R> {
         (**self).summarize_choices(turn)
     }
 
+    fn tactical_choices(
+        &self,
+        turn: &TurnSession,
+    ) -> Result<Option<Vec<ChoiceSpec>>, InteractionError> {
+        (**self).tactical_choices(turn)
+    }
+
     fn requires_response(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
         (**self).requires_response(turn)
     }
@@ -458,6 +494,13 @@ impl<R: InteractionRules + ?Sized> InteractionRules for std::rc::Rc<R> {
         turn: &TurnSession,
     ) -> Result<Option<ChoiceSummary>, InteractionError> {
         (**self).summarize_choices(turn)
+    }
+
+    fn tactical_choices(
+        &self,
+        turn: &TurnSession,
+    ) -> Result<Option<Vec<ChoiceSpec>>, InteractionError> {
+        (**self).tactical_choices(turn)
     }
 
     fn requires_response(&self, turn: &TurnSession) -> Result<bool, InteractionError> {

@@ -18,10 +18,20 @@ impl RuntimeDomain {
     pub(super) fn enumerate(
         &self,
         position: &GameTimeline,
+        finish: impl FnMut(RuntimeAction) -> Result<bool, InteractionError>,
+    ) -> Result<(), InteractionError> {
+        self.enumerate_from(position, self.driver(position)?, false, finish)
+    }
+
+    pub(super) fn enumerate_from(
+        &self,
+        position: &GameTimeline,
+        driver: Driver,
+        tactical_list: bool,
         mut finish: impl FnMut(RuntimeAction) -> Result<bool, InteractionError>,
     ) -> Result<(), InteractionError> {
         let key = position.semantic_digest();
-        let mut stack = vec![(self.driver(position)?, Vec::new())];
+        let mut stack = vec![(driver, Vec::new())];
         let mut visited = HashSet::new();
         let mut outcomes: HashMap<u128, Representatives> = HashMap::new();
         while let Some((driver, path)) = stack.pop() {
@@ -59,6 +69,7 @@ impl RuntimeDomain {
                             direct_move: Some(DeferredMove {
                                 effects: movement,
                                 choice: choice.id,
+                                tactical_list,
                             }),
                         })? {
                             return Ok(());

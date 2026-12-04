@@ -256,6 +256,13 @@ fn a_losing_declaration_is_not_a_quiet_witness_for_forced_captures() {
 #[test]
 fn direct_moves_are_ordered_before_their_rules_execute() {
     use monumla_core::{ChoiceKind, EntityId};
+    struct DeclaredDraw;
+    impl OutcomeRule for DeclaredDraw {
+        fn evaluate(&self, _: RuleContext<'_>) -> Result<Option<GameOutcome>, RuleError> {
+            Ok(Some(GameOutcome::new("draw")))
+        }
+    }
+
     struct Moves {
         calls: Rc<std::cell::Cell<usize>>,
         lists: Rc<std::cell::Cell<usize>>,
@@ -270,6 +277,16 @@ fn direct_moves_are_ordered_before_their_rules_execute() {
                 count: 2,
                 quiet_move: true,
                 tactical: true,
+            }))
+        }
+
+        fn tactical_choices(
+            &self,
+            _: &TurnSession,
+        ) -> Result<Option<Vec<ChoiceSpec>>, InteractionError> {
+            Ok(self.deferred.then(|| {
+                vec![ChoiceSpec::position(Position::new(1, 1))
+                    .with_direct_move(EntityId::new(1), Some(EntityId::new(2)))]
             }))
         }
 
@@ -310,10 +327,10 @@ fn direct_moves_are_ordered_before_their_rules_execute() {
     }
     let (_, position, calls) = witness_game(true);
     let lists = Rc::new(std::cell::Cell::new(0));
-    let make = |deferred| {
+    let make = |deferred, registry| {
         let calls = calls.clone();
         let lists = lists.clone();
-        RuntimeDomain::new(RuleRegistry::new(), move |_| {
+        RuntimeDomain::new(registry, move |_| {
             Ok(Rc::new(Moves {
                 calls: calls.clone(),
                 lists: lists.clone(),
@@ -321,14 +338,14 @@ fn direct_moves_are_ordered_before_their_rules_execute() {
             }))
         })
     };
-    let deferred = make(true);
+    let deferred = make(true, RuleRegistry::new());
     assert_eq!(deferred.allows_stand_pat(&position).unwrap(), Some(true));
     assert_eq!(lists.get(), 0);
     let actions = deferred.actions(&position).unwrap();
     assert_eq!(calls.get(), 0);
     assert_eq!(lists.get(), 1);
 
-    let eager = make(false);
+    let eager = make(false, RuleRegistry::new());
     let reference = eager.actions(&position).unwrap();
     assert_eq!(actions, reference);
     for (action, ordinary) in actions.iter().zip(&reference) {
@@ -357,6 +374,25 @@ fn direct_moves_are_ordered_before_their_rules_execute() {
         deferred.play(&position, &reordered).unwrap(),
         eager.play(&position, &reference[1]).unwrap(),
     );
+
+    let restricted = make(true, RuleRegistry::new());
+    let full_lists = lists.get();
+    let tactical = restricted.quiescence(&position).unwrap().unwrap();
+    assert!(tactical.stand_pat);
+    assert_eq!(tactical.actions, [reference[1].clone()]);
+    let action = &tactical.actions[0];
+    let resolved = restricted.play(&position, action).unwrap();
+    assert_eq!(lists.get(), full_lists);
+    let replayed = restricted
+        .play(&position, &RuntimeAction::from(action.input.clone()))
+        .unwrap();
+    assert_eq!(resolved, replayed);
+    assert_eq!(lists.get(), full_lists + 1);
+
+    let mut registry = RuleRegistry::new();
+    registry.register_outcome(DeclaredDraw);
+    let ended = make(true, registry);
+    assert!(ended.quiescence(&position).unwrap().is_none());
 }
 
 // Two routes can record identical metadata while producing different states;

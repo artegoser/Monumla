@@ -1,6 +1,6 @@
-use crate::{ChessError, ChessRules, ChessSide, PseudoMove};
+use crate::{ChessError, ChessRules, ChessSide, PseudoMove, PAWN};
 use monumla_core::{
-    Choice, ChoiceInput, ChoiceKind, ChoiceSpec, ChoiceSummary, EntityId, History,
+    Choice, ChoiceInput, ChoiceKind, ChoiceSpec, ChoiceSummary, EntityId, EntityTypeId, History,
     InteractionError, InteractionFlow, InteractionRules, RuleContext, StateMap, TurnSession,
 };
 
@@ -172,66 +172,12 @@ impl ChessInteractionRules {
             .map_err(Self::rule_error)?;
         Ok(InteractionFlow::FinishTurn)
     }
-}
 
-impl InteractionRules for ChessInteractionRules {
-    fn summarize_choices(
-        &self,
-        turn: &TurnSession,
-    ) -> Result<Option<ChoiceSummary>, InteractionError> {
-        if self.rules.game_rule_count() != 0 {
-            return Ok(None);
-        }
-        let side = self.side_to_move(turn)?;
-        let history = self.history.as_ref().unwrap_or(History::empty());
-        let status = self.status(turn, history)?;
-        let mut summary = ChoiceSummary {
-            count: 0,
-            quiet_move: false,
-            tactical: false,
-        };
-        if status.outcome.is_some() {
-            return Ok(Some(summary));
-        }
-        for entity in turn
-            .working
-            .entities
-            .values()
-            .filter(|entity| entity.controller == side.player())
-        {
-            if entity.owner != entity.controller || !standard_piece(entity.entity_type) {
-                return Ok(None);
-            }
-            let moves = self.legal_moves(turn, entity.id)?;
-            if !moves.is_empty() {
-                // The ordinary choice list includes one piece selection and
-                // one destination per legal move before any promotion input.
-                summary.count += 1 + moves.len();
-            }
-            for movement in moves.iter() {
-                let promotion = entity.entity_type == crate::PAWN
-                    && movement.to.y == side.opponent().home_rank();
-                let tactical = movement.capture.is_some() || promotion;
-                summary.tactical |= tactical;
-                summary.quiet_move |= !tactical;
-            }
-        }
-        summary.count +=
-            crate::interaction_draw::choices(&self.rules, &turn.working, history, &status)
-                .map_err(Self::rule_error)?
-                .len();
-        Ok(Some(summary))
-    }
-
-    fn requires_response(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
-        let status = self.status(turn, self.history.as_ref().unwrap_or(History::empty()))?;
-        Ok(status.in_check && status.outcome.is_none())
-    }
-
-    fn choices(
+    fn choices_matching(
         &self,
         turn: &TurnSession,
         draft: &StateMap,
+        tactical_only: bool,
     ) -> Result<Vec<ChoiceSpec>, InteractionError> {
         let side = self.side_to_move(turn)?;
         let history = self.history.as_ref().unwrap_or(History::empty());
@@ -269,6 +215,9 @@ impl InteractionRules for ChessInteractionRules {
             let legal_moves = self.legal_moves(turn, entity.id)?;
             let mut destinations = Vec::new();
             for &movement in legal_moves.iter() {
+                if tactical_only && !is_tactical(entity.entity_type, side, &movement) {
+                    continue;
+                }
                 let local_continuations = self
                     .rules
                     .piece_move_choices(&turn.working, self.history.as_ref(), movement)
@@ -312,10 +261,16 @@ impl InteractionRules for ChessInteractionRules {
             if destinations.is_empty() {
                 continue;
             }
-            choices.push(ChoiceSpec::entity(entity.id).for_presentation());
+            if !tactical_only {
+                choices.push(ChoiceSpec::entity(entity.id).for_presentation());
+            }
             if Self::selected_entity(draft).map_or(true, |selected| selected == entity.id) {
                 choices.extend(destinations);
             }
+        }
+
+        if tactical_only {
+            return Ok(choices);
         }
 
         choices.extend(
@@ -331,6 +286,78 @@ impl InteractionRules for ChessInteractionRules {
                 choices,
             )
             .map_err(Self::rule_error)
+    }
+}
+
+impl InteractionRules for ChessInteractionRules {
+    fn summarize_choices(
+        &self,
+        turn: &TurnSession,
+    ) -> Result<Option<ChoiceSummary>, InteractionError> {
+        if self.rules.game_rule_count() != 0 {
+            return Ok(None);
+        }
+        let side = self.side_to_move(turn)?;
+        let history = self.history.as_ref().unwrap_or(History::empty());
+        let status = self.status(turn, history)?;
+        let mut summary = ChoiceSummary {
+            count: 0,
+            quiet_move: false,
+            tactical: false,
+        };
+        if status.outcome.is_some() {
+            return Ok(Some(summary));
+        }
+        for entity in turn
+            .working
+            .entities
+            .values()
+            .filter(|entity| entity.controller == side.player())
+        {
+            if entity.owner != entity.controller || !standard_piece(entity.entity_type) {
+                return Ok(None);
+            }
+            let moves = self.legal_moves(turn, entity.id)?;
+            if !moves.is_empty() {
+                // The ordinary choice list includes one piece selection and
+                // one destination per legal move before any promotion input.
+                summary.count += 1 + moves.len();
+            }
+            for movement in moves.iter() {
+                let tactical = is_tactical(entity.entity_type, side, movement);
+                summary.tactical |= tactical;
+                summary.quiet_move |= !tactical;
+            }
+        }
+        summary.count +=
+            crate::interaction_draw::choices(&self.rules, &turn.working, history, &status)
+                .map_err(Self::rule_error)?
+                .len();
+        Ok(Some(summary))
+    }
+
+    fn requires_response(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
+        let status = self.status(turn, self.history.as_ref().unwrap_or(History::empty()))?;
+        Ok(status.in_check && status.outcome.is_none())
+    }
+
+    fn tactical_choices(
+        &self,
+        turn: &TurnSession,
+    ) -> Result<Option<Vec<ChoiceSpec>>, InteractionError> {
+        if self.rules.game_rule_count() != 0 || !self.rules.has_standard_pieces() {
+            return Ok(None);
+        }
+        self.choices_matching(turn, &StateMap::new(), true)
+            .map(Some)
+    }
+
+    fn choices(
+        &self,
+        turn: &TurnSession,
+        draft: &StateMap,
+    ) -> Result<Vec<ChoiceSpec>, InteractionError> {
+        self.choices_matching(turn, draft, false)
     }
 
     fn apply_choice(
@@ -443,6 +470,10 @@ impl InteractionRules for ChessInteractionRules {
             )),
         }
     }
+}
+
+fn is_tactical(kind: EntityTypeId, side: ChessSide, movement: &PseudoMove) -> bool {
+    movement.capture.is_some() || (kind == PAWN && movement.to.y == side.opponent().home_rank())
 }
 
 fn standard_piece(piece: monumla_core::EntityTypeId) -> bool {

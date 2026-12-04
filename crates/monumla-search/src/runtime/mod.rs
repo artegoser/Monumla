@@ -28,6 +28,7 @@ struct PreparedInteraction {
     rules: Rc<dyn InteractionRules>,
     turn: TurnSession,
     driver: OnceCell<Driver>,
+    tactical_driver: OnceCell<Option<Driver>>,
     summary: OnceCell<Option<ChoiceSummary>>,
 }
 
@@ -49,12 +50,23 @@ impl PreparedInteraction {
         let _ = self.driver.set(driver.clone());
         Ok(driver)
     }
+
+    fn tactical_driver(&self) -> Result<Option<Driver>, InteractionError> {
+        if let Some(driver) = self.tactical_driver.get() {
+            return Ok(driver.clone());
+        }
+        let driver =
+            InteractionDriver::with_tactical_choices(self.rules.clone(), self.turn.clone())?;
+        let _ = self.tactical_driver.set(driver.clone());
+        Ok(driver)
+    }
 }
 
 #[derive(Clone, Copy)]
 struct DeferredMove {
     effects: DirectMove,
     choice: ChoiceId,
+    tactical_list: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -153,6 +165,7 @@ impl RuntimeDomain {
             rules: (self.factory)(position)?,
             turn: position.begin_turn(player)?,
             driver: OnceCell::new(),
+            tactical_driver: OnceCell::new(),
             summary: OnceCell::new(),
         });
         let mut interactions = self.interactions.lock().unwrap();
@@ -172,6 +185,20 @@ impl RuntimeDomain {
         position: &GameTimeline,
         action: &RuntimeAction,
     ) -> Result<TurnSession, InteractionError> {
+        if let Some(movement) = action.direct_move.filter(|movement| movement.tactical_list) {
+            if let [input] = action.input.choices.as_slice() {
+                if action.position_key == Some(position.semantic_digest()) {
+                    if let Some(mut driver) = self.prepared(position)?.tactical_driver()? {
+                        if driver.issued_choice(movement.choice).is_ok_and(|choice| {
+                            choice.kind == input.kind && choice.data == input.data
+                        }) {
+                            driver.choose(movement.choice)?;
+                            return driver.into_turn();
+                        }
+                    }
+                }
+            }
+        }
         let mut driver = self.driver(position)?;
         for input in &action.input.choices {
             let interaction = driver.interaction();
@@ -478,11 +505,28 @@ impl SearchDomain for RuntimeDomain {
                 stand_pat: false,
             }));
         }
-        if interaction
-            .summary()?
-            .is_some_and(|summary| !summary.tactical)
-        {
-            return Ok(None);
+        if let Some(summary) = interaction.summary()? {
+            if !summary.tactical {
+                return Ok(None);
+            }
+            if summary.quiet_move {
+                if let Some(driver) = interaction.tactical_driver()? {
+                    if self.outcome(position)?.is_some() {
+                        return Ok(None);
+                    }
+                    let mut actions = Vec::new();
+                    self.enumerate_from(position, driver, true, |action| {
+                        if Self::tactical(&action) && !self.losing_declaration(position, &action)? {
+                            actions.push(action);
+                        }
+                        Ok(true)
+                    })?;
+                    return Ok((!actions.is_empty()).then_some(Quiescence {
+                        actions,
+                        stand_pat: true,
+                    }));
+                }
+            }
         }
         let all = self.actions(position)?;
         let count = all.len();
