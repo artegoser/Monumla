@@ -157,6 +157,14 @@ impl<'a> ChessPieceContext<'a> {
         })
     }
 
+    pub(crate) const fn for_entity(state: &'a GameState, entity: &'a EntityState) -> Self {
+        Self {
+            state,
+            history: None,
+            entity,
+        }
+    }
+
     pub const fn state(self) -> &'a GameState {
         self.state
     }

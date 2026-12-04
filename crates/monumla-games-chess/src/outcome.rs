@@ -1,6 +1,7 @@
 use crate::{
-    piece::has_moved, pieces::pawn::en_passant_moves_from_previous, ChessError, ChessPieceContext,
-    ChessRules, ChessSide, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK,
+    piece::has_moved,
+    pieces::pawn::{en_passant_moves_from_previous, en_passant_rank},
+    ChessError, ChessPieceContext, ChessRules, ChessSide, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK,
 };
 use monumla_core::{
     EntityTypeId, GameOutcome, GameState, History, OutcomeRule, PlayerId, Position, RuleContext,
@@ -545,12 +546,11 @@ impl ChessRules {
             return Ok(Vec::new());
         };
         let mut targets = Vec::new();
-        for pawn in state
-            .entities
-            .values()
-            .filter(|entity| entity.owner == side.player() && entity.entity_type == PAWN)
-        {
-            let context = ChessPieceContext::new(state, pawn.id)?;
+        let rank = en_passant_rank(side);
+        for pawn in state.entities.values().filter(|entity| {
+            entity.position.y == rank && entity.owner == side.player() && entity.entity_type == PAWN
+        }) {
+            let context = ChessPieceContext::for_entity(state, pawn);
             for movement in en_passant_moves_from_previous(context, previous_turn)? {
                 let mut candidate = state.clone();
                 self.apply_move_unchecked(&mut candidate, &movement)?;

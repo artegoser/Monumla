@@ -262,6 +262,9 @@ pub(crate) fn en_passant_moves_from_previous(
 ) -> Result<Vec<PseudoMove>, ChessError> {
     let side = context.side()?;
     let from = context.entity().position;
+    if from.y != en_passant_rank(side) {
+        return Ok(Vec::new());
+    }
     let mut moves = Vec::new();
 
     for dx in [-1_i16, 1_i16] {
@@ -319,4 +322,11 @@ pub(crate) fn en_passant_moves_from_previous(
     }
 
     Ok(moves)
+}
+
+pub(crate) const fn en_passant_rank(side: crate::ChessSide) -> u16 {
+    match side {
+        crate::ChessSide::White => 4,
+        crate::ChessSide::Black => 3,
+    }
 }

@@ -315,7 +315,7 @@ impl ChessRules {
             .values()
             .filter(|entity| entity.owner == by_side.player())
         {
-            let context = ChessPieceContext::new(state, entity.id)?;
+            let context = ChessPieceContext::for_entity(state, entity);
             if self
                 .piece_rule(context.entity().entity_type)?
                 .attacks_square(context, square)?
