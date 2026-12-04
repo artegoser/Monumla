@@ -1,30 +1,52 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::{
     collections::BTreeMap,
     sync::{Arc, OnceLock},
 };
 
-#[derive(Clone, Debug, Default, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct StateMap(Arc<StateMapSnapshot>);
+#[derive(Clone, Debug, Default)]
+pub struct StateMap(Option<Arc<StateMapSnapshot>>);
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(transparent)]
+#[derive(Clone, Debug, Default)]
 struct StateMapSnapshot {
     entries: BTreeMap<String, StateValue>,
-    #[serde(skip)]
     digest: OnceLock<u128>,
 }
 
-impl PartialEq for StateMapSnapshot {
+static EMPTY: StateMapSnapshot = StateMapSnapshot {
+    entries: BTreeMap::new(),
+    digest: OnceLock::new(),
+};
+
+impl PartialEq for StateMap {
     fn eq(&self, other: &Self) -> bool {
-        self.entries == other.entries
+        self.snapshot().entries == other.snapshot().entries
     }
 }
 
-impl std::hash::Hash for StateMapSnapshot {
+impl std::hash::Hash for StateMap {
     fn hash<H: std::hash::Hasher>(&self, hasher: &mut H) {
-        self.entries.hash(hasher);
+        self.snapshot().entries.hash(hasher);
+    }
+}
+
+impl Serialize for StateMap {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.snapshot().entries.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for StateMap {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let entries = BTreeMap::deserialize(deserializer)?;
+        Ok(if entries.is_empty() {
+            Self::new()
+        } else {
+            Self(Some(Arc::new(StateMapSnapshot {
+                entries,
+                digest: OnceLock::new(),
+            })))
+        })
     }
 }
 
@@ -34,10 +56,11 @@ impl StateMap {
     }
 
     pub fn get(&self, key: &str) -> Option<&StateValue> {
-        self.0.entries.get(key)
+        self.0.as_ref()?.entries.get(key)
     }
 
     pub fn get_mut(&mut self, key: &str) -> Option<&mut StateValue> {
+        self.0.as_ref()?;
         self.entries_mut().get_mut(key)
     }
 
@@ -50,19 +73,20 @@ impl StateMap {
     }
 
     pub fn remove(&mut self, key: &str) -> Option<StateValue> {
+        self.0.as_ref()?;
         self.entries_mut().remove(key)
     }
 
     pub fn contains_key(&self, key: &str) -> bool {
-        self.0.entries.contains_key(key)
+        self.get(key).is_some()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.entries.is_empty()
+        self.snapshot().entries.is_empty()
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&str, &StateValue)> {
-        self.0
+        self.snapshot()
             .entries
             .iter()
             .map(|(key, value)| (key.as_str(), value))
@@ -70,14 +94,18 @@ impl StateMap {
 
     /// The content key is shared by snapshots until a branch edits this map.
     pub fn semantic_digest(&self) -> u128 {
-        *self
-            .0
+        let snapshot = self.snapshot();
+        *snapshot
             .digest
-            .get_or_init(|| crate::fingerprint(&self.0.entries))
+            .get_or_init(|| crate::fingerprint(&snapshot.entries))
+    }
+
+    fn snapshot(&self) -> &StateMapSnapshot {
+        self.0.as_deref().unwrap_or(&EMPTY)
     }
 
     fn entries_mut(&mut self) -> &mut BTreeMap<String, StateValue> {
-        let snapshot = Arc::make_mut(&mut self.0);
+        let snapshot = Arc::make_mut(self.0.get_or_insert_with(Arc::default));
         snapshot.digest.take();
         &mut snapshot.entries
     }
