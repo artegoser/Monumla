@@ -4,6 +4,8 @@
 mod games;
 mod search;
 use games::{Kind, RulesRuntime};
+#[cfg(not(target_arch = "wasm32"))]
+pub use search::chess_runtime_domain;
 pub use search::{native_analysis, AnalysisView, BestAction, SearchSession};
 #[cfg(not(target_arch = "wasm32"))]
 pub mod experiments;

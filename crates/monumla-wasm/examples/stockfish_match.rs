@@ -1,21 +1,18 @@
 //! Match runner only: chess rules validate both engines; Monumla uses shared search.
 use monumla_core::{
-    ChoiceInput, EntityTypeId, GameTimeline, PlayerId, Position, RuleRegistry, StateMap, StateValue,
+    ChoiceInput, EntityTypeId, GameTimeline, PlayerId, Position, StateMap, StateValue,
 };
-use monumla_games_chess::{
-    ChessInteractionRules, ChessRules, BISHOP, KNIGHT, QUEEN, ROOK, STANDARD_FEN,
-};
+use monumla_games_chess::{ChessRules, BISHOP, KNIGHT, QUEEN, ROOK, STANDARD_FEN};
 use monumla_search::{
-    analyze_cached, runtime::RuntimeDomain, DecisionPolicy, SearchDomain, SearchLimits,
-    SearchMemory, SearchOptions,
+    analyze_cached, DecisionPolicy, SearchDomain, SearchLimits, SearchMemory, SearchOptions,
 };
+use monumla_wasm::chess_runtime_domain;
 use std::{
     collections::BTreeMap,
     fs,
     io::{BufRead, BufReader, Write},
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
-    rc::Rc,
     sync::mpsc::{self, Receiver},
     time::{Duration, Instant},
 };
@@ -378,15 +375,7 @@ fn main() -> Result<()> {
             moves.push(uci.to_owned());
         }
         let mut clocks = [c.clock_ms.unwrap_or(0); 2];
-        let mut registry = RuleRegistry::new();
-        registry.register_outcome(rules.outcome_rule());
-        let shared_rules = rules.clone();
-        let domain = RuntimeDomain::new(registry, move |p| {
-            Ok(Rc::new(ChessInteractionRules::with_history(
-                &shared_rules,
-                p.history(),
-            )))
-        });
+        let domain = chess_runtime_domain(&rules);
         let mut memory = SearchMemory::new(16384);
         let our_side = PlayerId::new(if game % 2 == 0 { 1 } else { 2 });
         let mut result = "*";

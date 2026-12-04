@@ -366,8 +366,12 @@ include the first 12 games for `90e5358`. At Stockfish 19's UCI_Elo 1800
 setting, Monumla scored **3 wins, 1 draw, and 8 losses**. All six color-swapped
 pairs finished. The discovery sample estimates **1645.9 Elo** on the
 Stockfish reference scale, with a conservative paired 95% interval of
-**1083.9–2045.4**. The ladder uses discovery to choose the opponent for the
-independent confirmation. It is now testing the 1600 setting.
+**1083.9–2045.4**. This probe used the reference host's full-history
+transposition identity. The production search also enables capture-based
+reuse. The reference host now takes its configuration from the same
+factory as the browser and the native search worker. A separate 48-game
+production comparison uses the 1600 setting from the previous confirmed
+rating. It starts with a fresh schedule and its own binary.
 
 The frozen WASM rules replayed all **1,647 positions** from the 12 games
 and verified the reported terminations. The audit and raw calibration

@@ -11,6 +11,21 @@ use std::rc::Rc;
 #[path = "review_information.rs"]
 mod review_information;
 
+/// Configures the shared search with the ordinary chess rules.
+pub fn chess_runtime_domain(rules: &ChessRules) -> RuntimeDomain {
+    let mut registry = monumla_core::RuleRegistry::new();
+    registry.register_outcome(rules.outcome_rule());
+    let rules = rules.clone();
+    let identity = rules.clone();
+    RuntimeDomain::new(registry, move |position| {
+        Ok(Rc::new(ChessInteractionRules::with_history(
+            &rules,
+            position.history(),
+        )))
+    })
+    .with_search_identity(move |position| identity.capture_search_identity(position))
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct Snapshot {
     ruleset: String,
@@ -413,19 +428,7 @@ impl GameHandle {
                     Ok(rules)
                 })
             }
-            Runtime::Chess(runtime) => {
-                let rules = runtime.rules.clone();
-                let identity = rules.clone();
-                let mut registry = monumla_core::RuleRegistry::new();
-                registry.register_outcome(rules.outcome_rule());
-                RuntimeDomain::new(registry, move |position| {
-                    Ok(Rc::new(ChessInteractionRules::with_history(
-                        &rules,
-                        position.history(),
-                    )))
-                })
-                .with_search_identity(move |position| identity.capture_search_identity(position))
-            }
+            Runtime::Chess(runtime) => chess_runtime_domain(&runtime.rules),
             Runtime::Checkers(_) => RuntimeDomain::new(checkers_registry(), |_| {
                 Ok(Rc::new(CheckersInteractionRules))
             }),
