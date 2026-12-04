@@ -34,7 +34,7 @@ pub use information::InformationRule;
 pub use interaction::{
     recorded_step, Choice, ChoiceInput, ChoiceIssuer, ChoiceKind, ChoicePurpose, ChoiceSpec,
     ChoiceSummary, DirectMove, Interaction, InteractionDriver, InteractionError, InteractionFlow,
-    InteractionRules, InteractionUpdate,
+    InteractionRules, InteractionUpdate, IssuedChoice,
 };
 pub use rules::{
     AbilityRule, EntityPresentation, EntityRule, EntityRuleContext, GameOutcome, GameRule,

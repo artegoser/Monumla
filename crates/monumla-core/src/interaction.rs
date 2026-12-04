@@ -153,6 +153,16 @@ pub struct Choice {
     pub data: StateMap,
 }
 
+/// A choice issued for the driver's current working state and draft.
+#[derive(Clone, Copy)]
+pub struct IssuedChoice<'a>(&'a Choice);
+
+impl<'a> IssuedChoice<'a> {
+    pub fn choice(self) -> &'a Choice {
+        self.0
+    }
+}
+
 impl From<&Choice> for ChoiceInput {
     fn from(choice: &Choice) -> Self {
         Self {
@@ -286,6 +296,15 @@ pub trait InteractionRules {
         draft: &mut StateMap,
         choice: &Choice,
     ) -> Result<InteractionFlow, InteractionError>;
+
+    fn apply_issued_choice(
+        &self,
+        turn: &mut TurnSession,
+        draft: &mut StateMap,
+        choice: IssuedChoice<'_>,
+    ) -> Result<InteractionFlow, InteractionError> {
+        self.apply_choice(turn, draft, choice.choice())
+    }
 }
 
 #[derive(Clone)]
@@ -295,6 +314,7 @@ pub struct InteractionDriver<R> {
     draft: StateMap,
     issuer: ChoiceIssuer,
     current: std::sync::Arc<Interaction>,
+    fresh_choices: bool,
     finished: bool,
 }
 
@@ -328,6 +348,7 @@ impl<R: InteractionRules> InteractionDriver<R> {
             draft,
             issuer,
             current,
+            fresh_choices: true,
             finished: false,
         }
     }
@@ -424,10 +445,15 @@ impl<R: InteractionRules> InteractionDriver<R> {
         let choice = Self::find_issued_choice(&self.current, id)?;
         let mut guard = (choice.purpose == ChoicePurpose::Presentation)
             .then(|| (self.turn.clone(), self.draft.clone()));
-        let flow = match self
-            .rules
-            .apply_choice(&mut self.turn, &mut self.draft, choice)
-        {
+        let fresh = std::mem::take(&mut self.fresh_choices);
+        let applied = if fresh {
+            self.rules
+                .apply_issued_choice(&mut self.turn, &mut self.draft, IssuedChoice(choice))
+        } else {
+            self.rules
+                .apply_choice(&mut self.turn, &mut self.draft, choice)
+        };
+        let flow = match applied {
             Ok(flow) => flow,
             Err(error) => {
                 if let Some((before, draft)) = guard.take() {
@@ -462,8 +488,10 @@ impl<R: InteractionRules> InteractionDriver<R> {
     }
 
     fn refresh(&mut self) -> Result<(), InteractionError> {
+        self.fresh_choices = false;
         let choices = self.rules.choices(&self.turn, &self.draft)?;
         self.current = std::sync::Arc::new(self.issuer.issue(choices));
+        self.fresh_choices = true;
         Ok(())
     }
 }
@@ -511,6 +539,14 @@ impl<R: InteractionRules + ?Sized> InteractionRules for std::sync::Arc<R> {
     ) -> Result<InteractionFlow, InteractionError> {
         (**self).apply_choice(turn, draft, choice)
     }
+    fn apply_issued_choice(
+        &self,
+        turn: &mut TurnSession,
+        draft: &mut StateMap,
+        choice: IssuedChoice<'_>,
+    ) -> Result<InteractionFlow, InteractionError> {
+        (**self).apply_issued_choice(turn, draft, choice)
+    }
 }
 
 impl<R: InteractionRules + ?Sized> InteractionRules for std::rc::Rc<R> {
@@ -549,6 +585,14 @@ impl<R: InteractionRules + ?Sized> InteractionRules for std::rc::Rc<R> {
         choice: &Choice,
     ) -> Result<InteractionFlow, InteractionError> {
         (**self).apply_choice(turn, draft, choice)
+    }
+    fn apply_issued_choice(
+        &self,
+        turn: &mut TurnSession,
+        draft: &mut StateMap,
+        choice: IssuedChoice<'_>,
+    ) -> Result<InteractionFlow, InteractionError> {
+        (**self).apply_issued_choice(turn, draft, choice)
     }
 }
 
@@ -610,5 +654,46 @@ mod presentation_tests {
         assert!(d.choose(id).is_err());
         assert_eq!(d.turn().working, s);
         assert!(!d.draft().contains_key("focus"));
+    }
+
+    #[test]
+    fn a_failed_apply_invalidates_the_issued_choice_context() {
+        struct Retry;
+        impl InteractionRules for Retry {
+            fn choices(
+                &self,
+                _: &TurnSession,
+                _: &StateMap,
+            ) -> Result<Vec<ChoiceSpec>, InteractionError> {
+                Ok(vec![ChoiceSpec::option("retry")])
+            }
+
+            fn apply_choice(
+                &self,
+                _: &mut TurnSession,
+                draft: &mut StateMap,
+                _: &Choice,
+            ) -> Result<InteractionFlow, InteractionError> {
+                assert!(draft.contains_key("attempted"));
+                Ok(InteractionFlow::FinishTurn)
+            }
+
+            fn apply_issued_choice(
+                &self,
+                _: &mut TurnSession,
+                draft: &mut StateMap,
+                _: IssuedChoice<'_>,
+            ) -> Result<InteractionFlow, InteractionError> {
+                draft.insert_static("attempted", true);
+                Err(InteractionError::RuleViolation("retry required".into()))
+            }
+        }
+
+        let mut driver =
+            InteractionDriver::new(Retry, TurnSession::new(&state(), PlayerId::new(1)).unwrap())
+                .unwrap();
+        let id = driver.interaction().choices[0].id;
+        assert!(driver.choose(id).is_err());
+        assert_eq!(driver.choose(id).unwrap(), InteractionUpdate::Finished);
     }
 }

@@ -1,8 +1,8 @@
 use crate::{piece::is_standard_piece, ChessError, ChessRules, ChessSide, Pawn, PseudoMove, PAWN};
 use monumla_core::{
     Choice, ChoiceInput, ChoiceKind, ChoiceSpec, ChoiceSummary, EntityId, EntityState,
-    EntityTypeId, History, InteractionError, InteractionFlow, InteractionRules, RuleContext,
-    StateMap, TurnSession,
+    EntityTypeId, History, InteractionError, InteractionFlow, InteractionRules, IssuedChoice,
+    RuleContext, StateMap, TurnSession,
 };
 
 use std::{
@@ -405,6 +405,46 @@ impl InteractionRules for ChessInteractionRules {
         self.choices_matching(turn, draft, false)
     }
 
+    fn apply_issued_choice(
+        &self,
+        turn: &mut TurnSession,
+        draft: &mut StateMap,
+        issued: IssuedChoice<'_>,
+    ) -> Result<InteractionFlow, InteractionError> {
+        let choice = issued.choice();
+        let (ChoiceKind::SelectPosition { position }, Some(direct)) =
+            (&choice.kind, choice.direct_move)
+        else {
+            return self.apply_choice(turn, draft, choice);
+        };
+        if self.rules.game_rule_count() != 0 || !self.rules.has_standard_pieces() {
+            return self.apply_choice(turn, draft, choice);
+        }
+        let actor = direct.entity;
+        if Self::selected_entity(draft).is_some_and(|selected| selected != actor) {
+            return Err(InteractionError::RuleViolation(
+                "destination belongs to a different selected entity".into(),
+            ));
+        }
+        let from = turn.working.entity(actor)?.position;
+        let movement = match (
+            choice
+                .data
+                .get("move_kind")
+                .and_then(monumla_core::StateValue::as_str),
+            direct.removed,
+        ) {
+            (Some("normal"), capture) => PseudoMove::new(actor, from, *position, capture),
+            (Some("en_passant"), Some(victim)) => {
+                PseudoMove::en_passant(actor, from, *position, victim)
+            }
+            _ => return self.apply_choice(turn, draft, choice),
+        };
+        let result = self.execute(turn, movement, None)?;
+        Self::clear_selection(draft);
+        Ok(result)
+    }
+
     fn apply_choice(
         &self,
         turn: &mut TurnSession,
@@ -548,5 +588,51 @@ fn movement_data(actor: EntityId, movement: &PseudoMove) -> StateMap {
             kind,
         ]),
         None => StateMap::from_static_entries([actor, kind]),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use monumla_core::InteractionDriver;
+    use std::rc::Rc;
+
+    #[test]
+    fn issued_moves_match_ordinary_validation() {
+        let rules = ChessRules::standard();
+        for fen in [
+            crate::STANDARD_FEN,
+            "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+        ] {
+            let game = rules.from_fen(fen).unwrap();
+            let timeline = &game.timeline;
+            let actor = rules.side_to_move(timeline.current()).unwrap().player();
+            let turn = timeline.begin_turn(actor).unwrap();
+            let ruleset = Rc::new(ChessInteractionRules::with_history(
+                &rules,
+                timeline.history(),
+            ));
+            let driver = InteractionDriver::new(ruleset.clone(), turn.clone()).unwrap();
+
+            for choice in driver
+                .interaction()
+                .choices
+                .iter()
+                .filter(|choice| choice.direct_move.is_some())
+            {
+                let mut ordinary = turn.clone();
+                let mut draft = StateMap::new();
+                assert_eq!(
+                    ruleset
+                        .apply_choice(&mut ordinary, &mut draft, choice)
+                        .unwrap(),
+                    InteractionFlow::FinishTurn
+                );
+                let issued = driver.clone().finish_with_choice(choice.id).unwrap();
+                assert_eq!(ordinary.working, issued.working, "{fen}");
+                assert_eq!(ordinary.steps, issued.steps, "{fen}");
+            }
+        }
     }
 }
