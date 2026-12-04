@@ -469,7 +469,13 @@ impl InteractionRules for ChessInteractionRules {
                     .ok_or_else(|| {
                         InteractionError::RuleViolation("destination choice has no actor".into())
                     })?;
-                let actor = match Self::selected_entity(draft) {
+                let selected = Self::selected_entity(draft);
+                let direct = choice
+                    .direct_move
+                    .is_some_and(|movement| movement.entity == actor_from_choice)
+                    && self.rules.game_rule_count() == 0
+                    && self.rules.has_standard_pieces();
+                let actor = match selected {
                     Some(selected) if selected != actor_from_choice => {
                         return Err(InteractionError::RuleViolation(
                             "destination belongs to a different selected entity".into(),
@@ -477,7 +483,9 @@ impl InteractionRules for ChessInteractionRules {
                     }
                     Some(selected) => selected,
                     None => {
-                        Self::set_selected(draft, actor_from_choice);
+                        if !direct {
+                            Self::set_selected(draft, actor_from_choice);
+                        }
                         actor_from_choice
                     }
                 };
@@ -487,6 +495,9 @@ impl InteractionRules for ChessInteractionRules {
                     .piece_move_choices(&turn.working, self.history.as_ref(), movement)
                     .map_err(Self::rule_error)?;
                 if !local_continuations.is_empty() {
+                    if direct && selected.is_none() {
+                        Self::set_selected(draft, actor);
+                    }
                     let choices = self
                         .rules
                         .move_choices(&turn.working, self.history.as_ref(), movement, draft)

@@ -2,7 +2,7 @@ use crate::{
     game::KingSafety,
     piece::has_moved,
     pieces::pawn::{en_passant_moves_from_previous, en_passant_rank},
-    ChessError, ChessPieceContext, ChessRules, ChessSide, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK,
+    ChessError, ChessPieceContext, ChessRules, ChessSide, BISHOP, KING, KNIGHT, PAWN, ROOK,
 };
 use monumla_core::{
     EntityTypeId, GameOutcome, GameState, History, OutcomeRule, PlayerId, Position, RuleContext,
@@ -523,30 +523,23 @@ impl ChessRules {
     /// would require arbitrary legal-reachability search to prove FIDE deadness.
     /// False negatives are preferable here to declaring a playable position drawn.
     pub fn is_dead_position(&self, state: &GameState) -> bool {
-        let non_kings = state
+        let mut non_kings = state
             .entities
             .values()
-            .filter(|entity| entity.entity_type != KING)
-            .collect::<Vec<_>>();
-
-        if non_kings.iter().any(|entity| {
-            entity.entity_type == PAWN || entity.entity_type == ROOK || entity.entity_type == QUEEN
-        }) {
-            return false;
-        }
-        if non_kings.is_empty() {
+            .filter(|entity| entity.entity_type != KING);
+        let Some(first) = non_kings.next() else {
             return true;
+        };
+        match first.entity_type {
+            KNIGHT => non_kings.next().is_none(),
+            BISHOP => {
+                let color = square_color(first.position);
+                non_kings.all(|bishop| {
+                    bishop.entity_type == BISHOP && square_color(bishop.position) == color
+                })
+            }
+            _ => false,
         }
-        if non_kings.len() == 1 {
-            return non_kings[0].entity_type == BISHOP || non_kings[0].entity_type == KNIGHT;
-        }
-        if non_kings.iter().all(|entity| entity.entity_type == BISHOP) {
-            let first_color = square_color(non_kings[0].position);
-            return non_kings
-                .iter()
-                .all(|bishop| square_color(bishop.position) == first_color);
-        }
-        false
     }
 
     pub(crate) fn update_halfmove_clock_for_move(

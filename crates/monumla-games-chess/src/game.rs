@@ -665,13 +665,14 @@ impl ChessRules {
             ChessPieceContext::with_history(&turn.working, history, movement.actor)?;
         let piece_rule = self.piece_rule(actor_type)?;
         let local_choices = piece_rule.move_choices(piece_context, &movement)?;
+        let had_local_choices = !local_choices.is_empty();
         let allowed_inputs = self.game_rules.transform_choices(
             RuleContext::from_turn(turn, history),
             actor.controller,
             &StateMap::new(),
-            local_choices.clone(),
+            local_choices,
         )?;
-        if !local_choices.is_empty() && allowed_inputs.is_empty() {
+        if had_local_choices && allowed_inputs.is_empty() {
             return Err(ChessError::MoveInputRejected(movement.actor));
         }
         piece_rule.validate_move_input(piece_context, &movement, input)?;
@@ -686,18 +687,19 @@ impl ChessRules {
         }
 
         let mut action_data = StateMap::new();
-        action_data.insert("actor", u64::from(movement.actor.get()));
-        action_data.insert("from_x", u64::from(movement.from.x));
-        action_data.insert("from_y", u64::from(movement.from.y));
-        action_data.insert("to_x", u64::from(movement.to.x));
-        action_data.insert("to_y", u64::from(movement.to.y));
+        action_data.insert_static("actor", u64::from(movement.actor.get()));
+        action_data.insert_static("from_x", u64::from(movement.from.x));
+        action_data.insert_static("from_y", u64::from(movement.from.y));
+        action_data.insert_static("to_x", u64::from(movement.to.x));
+        action_data.insert_static("to_y", u64::from(movement.to.y));
 
         let action = RecordedAction {
             kind: "chess_move".into(),
             data: action_data,
         };
-        let before = turn.working.clone();
-        turn.apply_transaction(action.clone(), |transaction| -> Result<(), ChessError> {
+        let reaction =
+            (!self.game_rules.is_empty()).then(|| (turn.working.clone(), action.clone()));
+        turn.apply_transaction(action, |transaction| -> Result<(), ChessError> {
             {
                 let state = transaction.raw_state_mut();
                 self.apply_move_unchecked(state, &movement)?;
@@ -709,7 +711,9 @@ impl ChessRules {
                 }
                 state.set_active_players(vec![side.opponent().player()])?;
             }
-            self.game_rules.react(&before, &action, transaction)?;
+            if let Some((before, action)) = reaction {
+                self.game_rules.react(&before, &action, transaction)?;
+            }
             Ok(())
         })?;
         Ok(())
