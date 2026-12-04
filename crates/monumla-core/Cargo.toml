@@ -10,4 +10,5 @@ description = "Composable state, rules, history, and interaction primitives for 
 [dependencies]
 foldhash = "0.2"
 serde.workspace = true
+smallvec = { version = "1.15", features = ["serde", "union"] }
 thiserror.workspace = true

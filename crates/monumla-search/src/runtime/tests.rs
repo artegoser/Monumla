@@ -475,12 +475,13 @@ fn ordering_keys_follow_replay_inputs_without_cached_turn_identity() {
             data.insert("nested", nested);
         }
         TurnInput {
-            choices: vec![ChoiceInput {
+            choices: [ChoiceInput {
                 kind: monumla_core::ChoiceKind::SelectOption {
                     key: "a\"b\\c".to_owned(),
                 },
                 data,
-            }],
+            }]
+            .into(),
         }
     };
     let left = RuntimeAction::from_input(input(0.0, false));
@@ -507,10 +508,11 @@ fn ordering_keys_follow_replay_inputs_without_cached_turn_identity() {
         .into_iter()
         .map(|kind| {
             domain.action_key(&RuntimeAction::from_input(TurnInput {
-                choices: vec![ChoiceInput {
+                choices: [ChoiceInput {
                     kind,
                     data: StateMap::new(),
-                }],
+                }]
+                .into(),
             }))
         })
         .collect();

@@ -22,7 +22,7 @@ fn deferred(
     let effects = choice.direct_move?;
     Some(RuntimeAction {
         input: TurnInput {
-            choices: vec![ChoiceInput::from(choice)],
+            choices: [ChoiceInput::from(choice)].into(),
         },
         position_key: Some(key),
         turn: None,
@@ -143,7 +143,9 @@ impl RuntimeDomain {
                         }
                     }
                     if !finish(RuntimeAction {
-                        input: TurnInput { choices },
+                        input: TurnInput {
+                            choices: choices.into(),
+                        },
                         position_key: Some(key),
                         turn: Some(turn),
                         direct_move: None,
