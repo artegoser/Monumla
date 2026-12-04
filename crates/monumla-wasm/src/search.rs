@@ -1176,7 +1176,7 @@ mod tests {
     #[test]
     fn mate_is_found_and_applied_through_normal_rules() {
         let mut game = GameHandle {
-            inner: Runtime::Chess(ChessRuntime::from_fen("7k/8/5KQ1/8/8/8/8/8 w - - 0 1").unwrap()),
+            inner: Runtime::chess(ChessRuntime::from_fen("7k/8/5KQ1/8/8/8/8/8 w - - 0 1").unwrap()),
         };
         let report = analyze_game(&game, 2);
         assert!(report.score.unwrap() > 90_000);
@@ -1206,7 +1206,7 @@ mod tests {
     #[test]
     fn immediate_win_beats_a_free_capture() {
         let game = GameHandle {
-            inner: Runtime::Chess(
+            inner: Runtime::chess(
                 ChessRuntime::from_fen("7k/5K2/6Q1/8/8/8/8/6q1 w - - 0 1").unwrap(),
             ),
         };
@@ -1220,7 +1220,7 @@ mod tests {
     #[test]
     fn a_losing_side_can_choose_a_claimable_draw_through_shared_search() {
         let mut game = GameHandle {
-            inner: Runtime::Chess(
+            inner: Runtime::chess(
                 ChessRuntime::from_fen("7k/8/8/8/8/8/8/K6q w - - 100 51").unwrap(),
             ),
         };
@@ -1237,7 +1237,7 @@ mod tests {
     #[test]
     fn midgame_from_report_completes_iterations_and_keeps_searching() {
         let game = GameHandle {
-            inner: Runtime::Chess(
+            inner: Runtime::chess(
                 ChessRuntime::from_pgn(
                     "1. d4 Nc6 2. Nc3 Nf6 3. Nf3 a5 4. Bf4 h5 5. a4 b6 6. h4 d6 7. b3 Bf5 *",
                 )
@@ -1263,7 +1263,7 @@ mod tests {
     #[test]
     fn all_promotion_choices_are_complete_generic_turns() {
         let game = GameHandle {
-            inner: Runtime::Chess(ChessRuntime::from_fen("7k/P7/8/8/8/8/8/7K w - - 0 1").unwrap()),
+            inner: Runtime::chess(ChessRuntime::from_fen("7k/P7/8/8/8/8/8/7K w - - 0 1").unwrap()),
         };
         let domain = game.domain();
         let promotions = domain
@@ -1295,7 +1295,7 @@ mod tests {
     #[test]
     fn does_not_hang_queen_in_reported_opening() {
         let game = GameHandle {
-            inner: Runtime::Chess(
+            inner: Runtime::chess(
                 ChessRuntime::from_pgn("1. e4 e5 2. Nf3 d5 3. Nc3 dxe4 4. Nxe4 *").unwrap(),
             ),
         };
@@ -1321,7 +1321,7 @@ mod tests {
     #[test]
     fn review_marks_reported_queen_sacrifice_from_equal_depth_searches() {
         let game = GameHandle {
-            inner: Runtime::Chess(
+            inner: Runtime::chess(
                 ChessRuntime::from_pgn("1. e4 e5 2. Nf3 d5 3. Nc3 dxe4 4. Nxe4 Qxd2+ *").unwrap(),
             ),
         };
@@ -1380,7 +1380,7 @@ mod tests {
     fn capability_probes_do_not_undervalue_knights_in_terminal_isolations() {
         for pgn in ["1. Nc3 d5 *", "1. e4 Nc6 2. d4 *"] {
             let game = GameHandle {
-                inner: Runtime::Chess(ChessRuntime::from_pgn(pgn).unwrap()),
+                inner: Runtime::chess(ChessRuntime::from_pgn(pgn).unwrap()),
             };
             let report = game
                 .analyze_position(
@@ -1482,7 +1482,7 @@ mod tests {
     #[test]
     fn recommended_move_review_agrees_with_root_search() {
         let game = GameHandle {
-            inner: Runtime::Chess(
+            inner: Runtime::chess(
                 ChessRuntime::from_pgn("1. Nc3 Nc6 2. e4 e5 3. Bc4 Bc5 4. Qg4 Qf6 *").unwrap(),
             ),
         };
@@ -1530,7 +1530,7 @@ mod tests {
         let mut models = Vec::new();
         for runtime in [imported, played] {
             let game = GameHandle {
-                inner: Runtime::Chess(runtime),
+                inner: Runtime::chess(runtime),
             };
             let domain = game.domain();
             domain.prepare(game.timeline()).unwrap();

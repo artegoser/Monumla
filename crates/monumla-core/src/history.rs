@@ -99,6 +99,8 @@ pub struct History {
     turns: Vec<Arc<TurnRecord>>,
     #[serde(skip)]
     digest: OnceLock<u128>,
+    #[serde(skip)]
+    digest_prefix: Option<(usize, u128)>,
 }
 
 impl PartialEq for History {
@@ -165,23 +167,32 @@ impl History {
 
     fn digest(&self) -> u128 {
         *self.digest.get_or_init(|| {
-            self.turns
+            let (len, prefix) = self.digest_prefix.unwrap_or_default();
+            self.turns[len..]
                 .iter()
-                .fold(0, |prefix, turn| append_digest(prefix, turn))
+                .fold(prefix, |prefix, turn| append_digest(prefix, turn))
         })
     }
 
     fn push(&mut self, turn: impl Into<Arc<TurnRecord>>) {
-        let turn = turn.into();
-        if let Some(prefix) = self.digest.get_mut() {
-            *prefix = append_digest(*prefix, &turn);
+        if let Some(prefix) = self.digest.take() {
+            // Some callers only visit a candidate state (for example during
+            // sampling). Hash its new records only when identity is requested.
+            self.digest_prefix = Some((self.turns.len(), prefix));
         }
-        self.turns.push(turn);
+        self.turns.push(turn.into());
     }
 
     fn pop(&mut self) -> Option<Arc<TurnRecord>> {
         self.digest.take();
-        self.turns.pop()
+        let turn = self.turns.pop()?;
+        if self
+            .digest_prefix
+            .is_some_and(|(len, _)| len > self.turns.len())
+        {
+            self.digest_prefix = None;
+        }
+        Some(turn)
     }
 }
 
@@ -555,8 +566,16 @@ mod digest_tests {
 
             let mut uncached = cached.clone();
             uncached.history.digest.take();
+            uncached.history.digest_prefix = None;
             uncached.digest.take();
             assert_eq!(cached.semantic_digest(), uncached.semantic_digest());
         }
+
+        for _ in 0..4 {
+            cached.undo().unwrap();
+        }
+        let mut uncached = cached.clone();
+        uncached.history.digest_prefix = None;
+        assert_eq!(cached.semantic_digest(), uncached.semantic_digest());
     }
 }

@@ -84,14 +84,14 @@ pub fn new_tictactoe(width: u16, height: u16, connect: u16) -> Result<GameHandle
 #[wasm_bindgen]
 pub fn from_fen(fen: &str) -> Result<GameHandle, JsValue> {
     Ok(GameHandle {
-        inner: Runtime::Chess(ChessRuntime::from_fen(fen).map_err(js_error)?),
+        inner: Runtime::chess(ChessRuntime::from_fen(fen).map_err(js_error)?),
     })
 }
 
 #[wasm_bindgen]
 pub fn from_pgn(pgn: &str) -> Result<GameHandle, JsValue> {
     Ok(GameHandle {
-        inner: Runtime::Chess(ChessRuntime::from_pgn(pgn).map_err(js_error)?),
+        inner: Runtime::chess(ChessRuntime::from_pgn(pgn).map_err(js_error)?),
     })
 }
 
@@ -101,10 +101,16 @@ pub struct GameHandle {
 }
 
 enum Runtime {
-    Chess(ChessRuntime),
+    Chess(Box<ChessRuntime>),
     Checkers(CheckersRuntime),
     Go(GoRuntime),
     Rules(RulesRuntime),
+}
+
+impl Runtime {
+    fn chess(runtime: ChessRuntime) -> Self {
+        Self::Chess(Box::new(runtime))
+    }
 }
 
 struct ChessRuntime {
@@ -129,7 +135,7 @@ struct GoRuntime {
 impl GameHandle {
     fn new_ruleset(ruleset: &str) -> Result<Self, String> {
         let inner = match ruleset {
-            "chess" => Runtime::Chess(ChessRuntime::standard()?),
+            "chess" => Runtime::chess(ChessRuntime::standard()?),
             "checkers" => Runtime::Checkers(CheckersRuntime::new(DraughtsVariant::Russian)?),
             "checkers-international" => {
                 Runtime::Checkers(CheckersRuntime::new(DraughtsVariant::International)?)

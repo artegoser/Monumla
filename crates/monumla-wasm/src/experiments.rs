@@ -38,7 +38,7 @@ impl Session {
                 return Err("PGN is a chess interchange format".into());
             }
             GameHandle {
-                inner: Runtime::Chess(ChessRuntime::from_pgn(pgn)?),
+                inner: Runtime::chess(ChessRuntime::from_pgn(pgn)?),
             }
         } else if ruleset == "battleship" {
             GameHandle {
