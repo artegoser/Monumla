@@ -272,3 +272,17 @@ The final candidate scored **5 wins, 1 draw, 2 losses** against `e9e2dc6` in eig
 Verification covered the release Rust workspace, all three slow chess perft tests, Clippy, formatting, the web production build, Svelte diagnostics, 10 server tests and 70 desktop/mobile browser search tests.
 
 Raw comparisons and the frozen executables are under `target/monumla-bench/engine-dec/`.
+
+## Shared runtime throughput against Stockfish 19 (2026-12-04)
+
+`chess_throughput.py` measures six shared-runtime chess positions against native Stockfish 19. Both run one thread for one second on CPU 5 of the Ryzen 7 5800X. The initial Rust 1.99.1 release build reached 0.70–1.21% of the reference node rate. The benchmark requires 50% on every position.
+
+The threshold applies to `RuntimeDomain` with ordinary rules and the shared evaluation. Raw reports remain under `target/monumla-bench/chess-throughput-dec/`.
+
+Baseline validation and deferred moves preserve the search work and answers on the three fixed-depth chess positions. The generic occupancy validator saved 2.7–5.3% of elapsed time. Deferring ordinary turn execution saved a further 22.6–26.6% in its paired comparison. An incremental control-evaluation experiment preserved results but produced overlapping timing ranges across the three positions, so it remains outside the shipped engine.
+
+The shared build at `bef27e4` reached 3.03–4.65% of Stockfish's node rate. The 15-case native matrix preserved scores, moves and ranked lines. Chess ran 3.78–4.72× as fast at depth three. Changes to the transposition keys shifted node counts in three chess and two tic-tac-toe cases. The matrix identified a Battleship regression in the eager history-digest update. Deferring the update until a caller requests the key restored the Battleship-ready fixture to its earlier timing range with the same samples and result.
+
+`502cd83` reuses king safety across ordinary legal move generation. The three timed depth-three positions ran 1.09–1.12× as fast with identical node counts, scores and lines. The six-position Stockfish comparison ranged from 3.44% in the rook ending to 5.88% in the initial position. Sharing the turn log and reusing outcome status in `5c03cd1` saved another 2.1–2.9% of median time in the three depth-three positions.
+
+A six-game paired pilot at 250 ms per move compared the shared state-identity prototype with `b07f0a4`. The prototype won four games by checkmate, and two games reached the 120-ply limit. Only one swapped-color pair finished, so the pilot leaves the playing-strength change uncertain.
