@@ -1,9 +1,32 @@
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, OnceLock},
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct StateMap(Arc<BTreeMap<String, StateValue>>);
+pub struct StateMap(Arc<StateMapSnapshot>);
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(transparent)]
+struct StateMapSnapshot {
+    entries: BTreeMap<String, StateValue>,
+    #[serde(skip)]
+    digest: OnceLock<u128>,
+}
+
+impl PartialEq for StateMapSnapshot {
+    fn eq(&self, other: &Self) -> bool {
+        self.entries == other.entries
+    }
+}
+
+impl std::hash::Hash for StateMapSnapshot {
+    fn hash<H: std::hash::Hasher>(&self, hasher: &mut H) {
+        self.entries.hash(hasher);
+    }
+}
 
 impl StateMap {
     pub fn new() -> Self {
@@ -11,11 +34,11 @@ impl StateMap {
     }
 
     pub fn get(&self, key: &str) -> Option<&StateValue> {
-        self.0.get(key)
+        self.0.entries.get(key)
     }
 
     pub fn get_mut(&mut self, key: &str) -> Option<&mut StateValue> {
-        Arc::make_mut(&mut self.0).get_mut(key)
+        self.entries_mut().get_mut(key)
     }
 
     pub fn insert(
@@ -23,23 +46,40 @@ impl StateMap {
         key: impl Into<String>,
         value: impl Into<StateValue>,
     ) -> Option<StateValue> {
-        Arc::make_mut(&mut self.0).insert(key.into(), value.into())
+        self.entries_mut().insert(key.into(), value.into())
     }
 
     pub fn remove(&mut self, key: &str) -> Option<StateValue> {
-        Arc::make_mut(&mut self.0).remove(key)
+        self.entries_mut().remove(key)
     }
 
     pub fn contains_key(&self, key: &str) -> bool {
-        self.0.contains_key(key)
+        self.0.entries.contains_key(key)
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.0.entries.is_empty()
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&str, &StateValue)> {
-        self.0.iter().map(|(key, value)| (key.as_str(), value))
+        self.0
+            .entries
+            .iter()
+            .map(|(key, value)| (key.as_str(), value))
+    }
+
+    /// The content key is shared by snapshots until a branch edits this map.
+    pub fn semantic_digest(&self) -> u128 {
+        *self
+            .0
+            .digest
+            .get_or_init(|| crate::fingerprint(&self.0.entries))
+    }
+
+    fn entries_mut(&mut self) -> &mut BTreeMap<String, StateValue> {
+        let snapshot = Arc::make_mut(&mut self.0);
+        snapshot.digest.take();
+        &mut snapshot.entries
     }
 }
 
@@ -165,7 +205,10 @@ mod sharing_tests {
         let mut original = StateMap::new();
         original.insert("nested", nested);
         original.insert("keep", true);
+        let before = original.semantic_digest();
+        assert_eq!(before, crate::fingerprint(&original));
         let mut branch = original.clone();
+        assert_eq!(branch.semantic_digest(), before);
         let StateValue::Map(child) = branch.get_mut("nested").unwrap() else {
             panic!()
         };
@@ -177,6 +220,9 @@ mod sharing_tests {
         };
         assert_eq!(child.get("count").and_then(StateValue::as_u64), Some(3));
         assert!(original.contains_key("keep"));
+        assert_eq!(original.semantic_digest(), before);
+        assert_eq!(branch.semantic_digest(), crate::fingerprint(&branch));
+        assert_ne!(branch.semantic_digest(), before);
         assert!(!original.contains_key("new"));
         assert_eq!(original, original.clone());
     }

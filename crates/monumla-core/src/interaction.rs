@@ -301,6 +301,28 @@ impl<R: InteractionRules> InteractionDriver<R> {
         &self.current
     }
 
+    pub fn issued_choice(&self, id: ChoiceId) -> Result<&Choice, InteractionError> {
+        // The issuer assigns consecutive IDs. Verify the candidate and fall back to a scan
+        // when IDs wrap.
+        if let Some(first) = self.current.choices.first() {
+            if let Some(offset) = id
+                .get()
+                .checked_sub(first.id.get())
+                .and_then(|offset| usize::try_from(offset).ok())
+            {
+                if let Some(choice) = self
+                    .current
+                    .choices
+                    .get(offset)
+                    .filter(|choice| choice.id == id)
+                {
+                    return Ok(choice);
+                }
+            }
+        }
+        self.current.choice(id)
+    }
+
     pub fn turn(&self) -> &TurnSession {
         &self.turn
     }
@@ -339,7 +361,7 @@ impl<R: InteractionRules> InteractionDriver<R> {
             return Err(InteractionError::AlreadyFinished);
         }
 
-        let choice = self.current.choice(id)?.clone();
+        let choice = self.issued_choice(id)?.clone();
         let mut guard = (choice.purpose == ChoicePurpose::Presentation)
             .then(|| (self.turn.clone(), self.draft.clone()));
         let flow = match self

@@ -56,7 +56,10 @@ impl RuntimeDomain {
                             },
                             position_key: Some(key),
                             turn: None,
-                            direct_move: Some(movement),
+                            direct_move: Some(DeferredMove {
+                                effects: movement,
+                                choice: choice.id,
+                            }),
                         })? {
                             return Ok(());
                         }

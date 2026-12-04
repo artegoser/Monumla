@@ -4,7 +4,7 @@
 //! estimates and hidden-information constraints are ordinary ruleset knowledge.
 use crate::{fingerprint, NodeRole, Quiescence, SearchDomain};
 use monumla_core::{
-    ChoiceInput, ChoiceSummary, DirectMove, GameOutcome, GameState, GameTimeline,
+    ChoiceId, ChoiceInput, ChoiceSummary, DirectMove, GameOutcome, GameState, GameTimeline,
     InteractionDriver, InteractionError, InteractionRules, PlayerId, Position, RuleContext,
     RuleRegistry, StateChange, TurnInput, TurnSession,
 };
@@ -19,7 +19,7 @@ use std::{
 
 mod evaluation;
 mod generation;
-use evaluation::{allied, entity_features};
+use evaluation::{allied, entity_features, EntityFeatures};
 
 type Factory = dyn Fn(&GameTimeline) -> Result<Rc<dyn InteractionRules>, InteractionError>;
 type Driver = InteractionDriver<Rc<dyn InteractionRules>>;
@@ -51,6 +51,12 @@ impl PreparedInteraction {
     }
 }
 
+#[derive(Clone, Copy)]
+struct DeferredMove {
+    effects: DirectMove,
+    choice: ChoiceId,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct RuntimeAction {
     #[serde(flatten)]
@@ -58,7 +64,7 @@ pub struct RuntimeAction {
     #[serde(skip)]
     turn: Option<Arc<TurnSession>>,
     #[serde(skip)]
-    direct_move: Option<DirectMove>,
+    direct_move: Option<DeferredMove>,
     #[serde(skip)]
     position_key: Option<u128>,
 }
@@ -93,7 +99,7 @@ pub struct RuntimeDomain {
     interactions: Mutex<HashMap<u128, Rc<PreparedInteraction>>>,
     outcomes: Mutex<HashMap<u128, Option<GameOutcome>>>,
     cache: Mutex<HashMap<u128, Vec<RuntimeAction>>>,
-    weights: Mutex<HashMap<u128, i32>>,
+    weights: Mutex<HashMap<EntityFeatures, i32>>,
     pub information_memory:
         std::cell::RefCell<crate::InformationMemory<RuntimeAction, GameTimeline>>,
 }
@@ -168,11 +174,16 @@ impl RuntimeDomain {
     ) -> Result<TurnSession, InteractionError> {
         let mut driver = self.driver(position)?;
         for input in &action.input.choices {
-            let id = driver
-                .interaction()
-                .choices
-                .iter()
-                .find(|choice| ChoiceInput::from(*choice) == *input)
+            let interaction = driver.interaction();
+            let matches = |choice: &monumla_core::Choice| {
+                choice.kind == input.kind && choice.data == input.data
+            };
+            let id = action
+                .direct_move
+                .filter(|_| action.position_key == Some(position.semantic_digest()))
+                .and_then(|movement| driver.issued_choice(movement.choice).ok())
+                .filter(|choice| matches(choice))
+                .or_else(|| interaction.choices.iter().find(|choice| matches(choice)))
                 .ok_or_else(|| {
                     InteractionError::RuleViolation("Action is not legal in this position".into())
                 })?
@@ -220,7 +231,7 @@ impl RuntimeDomain {
     }
     fn tactical(action: &RuntimeAction) -> bool {
         if let Some(movement) = action.direct_move {
-            return movement.removed.is_some();
+            return movement.effects.removed.is_some();
         }
         action.turn.as_ref().is_some_and(|turn| {
             turn.steps
@@ -342,6 +353,7 @@ impl SearchDomain for RuntimeDomain {
     }
     fn action_priority(&self, position: &GameTimeline, action: &RuntimeAction) -> i32 {
         if let Some(movement) = action.direct_move {
+            let movement = movement.effects;
             let before = position.current();
             let Some(victim) = movement.removed.and_then(|id| before.entities.get(&id)) else {
                 return 0;

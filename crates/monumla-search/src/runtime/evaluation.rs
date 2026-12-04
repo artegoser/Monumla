@@ -12,12 +12,14 @@ impl RuntimeDomain {
     }
     pub(super) fn learn(&self, position: &GameTimeline) -> Result<(), InteractionError> {
         let state = position.current();
-        if state.entities.values().all(|e| {
-            self.weights
-                .lock()
-                .unwrap()
-                .contains_key(&entity_features(e))
-        }) {
+        let known = {
+            let weights = self.weights.lock().unwrap();
+            state
+                .entities
+                .values()
+                .all(|e| weights.contains_key(&entity_features(e)))
+        };
+        if known {
             return Ok(());
         }
         let mut critical = HashSet::new();
@@ -174,8 +176,10 @@ impl RuntimeDomain {
         Ok(score.clamp(-20_000, 20_000))
     }
 }
-pub(super) fn entity_features(entity: &monumla_core::EntityState) -> u128 {
-    fingerprint(&(entity.entity_type, &entity.state))
+pub(super) type EntityFeatures = (monumla_core::EntityTypeId, u128);
+
+pub(super) fn entity_features(entity: &monumla_core::EntityState) -> EntityFeatures {
+    (entity.entity_type, entity.state.semantic_digest())
 }
 pub(super) fn allied(state: &GameState, a: PlayerId, b: PlayerId) -> bool {
     a == b

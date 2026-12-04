@@ -350,6 +350,13 @@ fn direct_moves_are_ordered_before_their_rules_execute() {
         deferred.quiescence(&position).unwrap().unwrap().actions,
         [actions[1].clone()]
     );
+
+    let mut reordered = actions[1].clone();
+    reordered.direct_move.as_mut().unwrap().choice = actions[0].direct_move.unwrap().choice;
+    assert_eq!(
+        deferred.play(&position, &reordered).unwrap(),
+        eager.play(&position, &reference[1]).unwrap(),
+    );
 }
 
 // Two routes can record identical metadata while producing different states;
