@@ -136,31 +136,44 @@ impl RuntimeDomain {
         {
             return Ok(score.clamp(-20_000, 20_000));
         }
-        self.learn(position)?;
         let state = position.current();
-        let mut score = 0_i32;
-        let weights = self.weights.lock().unwrap();
-        for entity in state.entities.values() {
-            let value = weights
-                .get(&entity_features(entity))
-                .copied()
-                .unwrap_or(100);
-            let x = i32::from(entity.position.x);
-            let y = i32::from(entity.position.y);
-            let center = (i32::from(state.board.width())
-                - 1
-                - (2 * x - i32::from(state.board.width()) + 1).abs())
-                + (i32::from(state.board.height())
-                    - 1
-                    - (2 * y - i32::from(state.board.height()) + 1).abs());
-            let value = value + center * 2;
-            score += if allied(state, entity.controller, perspective) {
-                value
-            } else {
-                -value
-            };
-        }
-        drop(weights);
+        let team = state
+            .players
+            .get(&perspective)
+            .and_then(|player| player.team);
+        let allied = |player| {
+            player == perspective
+                || team.is_some_and(|team| {
+                    state.players.get(&player).and_then(|player| player.team) == Some(team)
+                })
+        };
+        let weighted_control = |missing_weight| {
+            let weights = self.weights.lock().unwrap();
+            let width = i32::from(state.board.width()) - 1;
+            let height = i32::from(state.board.height()) - 1;
+            state.entities.values().try_fold(0, |score, entity| {
+                let value = weights
+                    .get(&entity_features(entity))
+                    .copied()
+                    .or(missing_weight)?;
+                let x = i32::from(entity.position.x);
+                let y = i32::from(entity.position.y);
+                let center = width - (2 * x - width).abs() + height - (2 * y - height).abs();
+                let value = value + center * 2;
+                Some(if allied(entity.controller) {
+                    score + value
+                } else {
+                    score - value
+                })
+            })
+        };
+        let mut score = match weighted_control(None) {
+            Some(score) => score,
+            None => {
+                self.learn(position)?;
+                weighted_control(Some(100)).expect("every feature has a default weight")
+            }
+        };
         let interaction = self.prepared(position)?;
         let choices = if let Some(summary) = interaction.summary()? {
             summary.count
@@ -168,7 +181,7 @@ impl RuntimeDomain {
             interaction.driver()?.interaction().choices.len()
         };
         let mobility = (choices.min(60) as i32).min(80);
-        score += if allied(state, active(state)?, perspective) {
+        score += if allied(active(state)?) {
             mobility
         } else {
             -mobility
