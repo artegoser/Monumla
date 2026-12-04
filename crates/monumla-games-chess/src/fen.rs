@@ -46,8 +46,8 @@ impl ChessRules {
             .ok()
             .filter(|value| *value > 0)
             .ok_or_else(|| ChessError::InvalidFen("fullmove number must be positive".into()))?;
-        self.set_halfmove_clock(&mut state, halfmove_clock);
-        self.set_fullmove_number(&mut state, fullmove_number);
+        *state.ruleset_state_mut() =
+            crate::outcome::initial_move_clocks(halfmove_clock, fullmove_number);
 
         self.king(&state, ChessSide::White)?;
         self.king(&state, ChessSide::Black)?;

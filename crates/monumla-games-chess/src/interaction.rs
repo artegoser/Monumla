@@ -534,18 +534,19 @@ pub(crate) fn is_tactical(kind: EntityTypeId, side: ChessSide, movement: &Pseudo
 }
 
 fn movement_data(actor: EntityId, movement: &PseudoMove) -> StateMap {
-    let mut data = StateMap::new();
-    data.insert_static("actor", u64::from(actor.get()));
-    if let Some(capture) = movement.capture {
-        data.insert_static("capture", u64::from(capture.get()));
+    let actor = ("actor", u64::from(actor.get()).into());
+    let kind = match movement.kind {
+        crate::ChessMoveKind::Normal => "normal",
+        crate::ChessMoveKind::EnPassant { .. } => "en_passant",
+        crate::ChessMoveKind::Castle { .. } => "castle",
+    };
+    let kind = ("move_kind", kind.into());
+    match movement.capture {
+        Some(capture) => StateMap::from_static_entries([
+            actor,
+            ("capture", u64::from(capture.get()).into()),
+            kind,
+        ]),
+        None => StateMap::from_static_entries([actor, kind]),
     }
-    data.insert_static(
-        "move_kind",
-        match movement.kind {
-            crate::ChessMoveKind::Normal => "normal",
-            crate::ChessMoveKind::EnPassant { .. } => "en_passant",
-            crate::ChessMoveKind::Castle { .. } => "castle",
-        },
-    );
-    data
 }

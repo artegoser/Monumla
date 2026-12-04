@@ -728,12 +728,13 @@ impl ChessRules {
             None
         };
 
-        let mut action_data = StateMap::new();
-        action_data.insert_static("actor", u64::from(movement.actor.get()));
-        action_data.insert_static("from_x", u64::from(movement.from.x));
-        action_data.insert_static("from_y", u64::from(movement.from.y));
-        action_data.insert_static("to_x", u64::from(movement.to.x));
-        action_data.insert_static("to_y", u64::from(movement.to.y));
+        let action_data = StateMap::from_static_entries([
+            ("actor", u64::from(movement.actor.get()).into()),
+            ("from_x", u64::from(movement.from.x).into()),
+            ("from_y", u64::from(movement.from.y).into()),
+            ("to_x", u64::from(movement.to.x).into()),
+            ("to_y", u64::from(movement.to.y).into()),
+        ]);
 
         let action = RecordedAction {
             kind: "chess_move".into(),

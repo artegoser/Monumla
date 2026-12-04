@@ -1,14 +1,131 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::{
     borrow::Cow,
-    collections::BTreeMap,
+    collections::{btree_map, BTreeMap},
+    hash::{Hash, Hasher},
+    slice,
     sync::{Arc, OnceLock},
 };
 
 #[derive(Clone, Debug, Default)]
 pub struct StateMap(Option<Arc<StateMapSnapshot>>);
 
-type Entries = BTreeMap<Cow<'static, str>, StateValue>;
+type TreeEntries = BTreeMap<Cow<'static, str>, StateValue>;
+type StaticEntry = (&'static str, StateValue);
+
+#[derive(Clone, Debug)]
+enum Entries {
+    Tree(TreeEntries),
+    Static(Box<[StaticEntry]>),
+}
+
+impl Entries {
+    fn len(&self) -> usize {
+        match self {
+            Self::Tree(entries) => entries.len(),
+            Self::Static(entries) => entries.len(),
+        }
+    }
+
+    fn iter(&self) -> EntryIter<'_> {
+        match self {
+            Self::Tree(entries) => EntryIter::Tree(entries.iter()),
+            Self::Static(entries) => EntryIter::Static(entries.iter()),
+        }
+    }
+
+    fn get(&self, key: &str) -> Option<&StateValue> {
+        match self {
+            Self::Tree(entries) => entries.get(key),
+            Self::Static(entries) => {
+                let index = entries.binary_search_by(|(name, _)| name.cmp(&key)).ok()?;
+                Some(&entries[index].1)
+            }
+        }
+    }
+
+    fn get_mut(&mut self, key: &str) -> Option<&mut StateValue> {
+        match self {
+            Self::Tree(entries) => entries.get_mut(key),
+            Self::Static(entries) => {
+                let index = entries.binary_search_by(|(name, _)| name.cmp(&key)).ok()?;
+                Some(&mut entries[index].1)
+            }
+        }
+    }
+
+    fn insert(&mut self, key: Cow<'static, str>, value: StateValue) -> Option<StateValue> {
+        if let Self::Static(entries) = self {
+            if let Ok(index) = entries.binary_search_by(|(name, _)| name.cmp(&key.as_ref())) {
+                return Some(std::mem::replace(&mut entries[index].1, value));
+            }
+        }
+        self.tree_mut().insert(key, value)
+    }
+
+    fn tree_mut(&mut self) -> &mut TreeEntries {
+        if let Self::Static(entries) = self {
+            let tree = std::mem::take(entries)
+                .into_vec()
+                .into_iter()
+                .map(|(key, value)| (Cow::Borrowed(key), value))
+                .collect();
+            *self = Self::Tree(tree);
+        }
+        let Self::Tree(tree) = self else {
+            unreachable!()
+        };
+        tree
+    }
+}
+
+impl Default for Entries {
+    fn default() -> Self {
+        Self::Tree(BTreeMap::new())
+    }
+}
+
+impl PartialEq for Entries {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Tree(left), Self::Tree(right)) => left == right,
+            (Self::Static(left), Self::Static(right)) => left == right,
+            _ => self.iter().eq(other.iter()),
+        }
+    }
+}
+
+impl Hash for Entries {
+    fn hash<H: Hasher>(&self, hasher: &mut H) {
+        match self {
+            Self::Tree(entries) => entries.hash(hasher),
+            Self::Static(entries) => entries.hash(hasher),
+        }
+    }
+}
+
+enum EntryIter<'a> {
+    Tree(btree_map::Iter<'a, Cow<'static, str>, StateValue>),
+    Static(slice::Iter<'a, StaticEntry>),
+}
+
+impl<'a> Iterator for EntryIter<'a> {
+    type Item = (&'a str, &'a StateValue);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            Self::Tree(iter) => iter.next().map(|(key, value)| (key.as_ref(), value)),
+            Self::Static(iter) => iter.next().map(|(key, value)| (*key, value)),
+        }
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        match self {
+            Self::Tree(iter) => iter.size_hint(),
+            Self::Static(iter) => iter.size_hint(),
+        }
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 struct StateMapSnapshot {
@@ -18,7 +135,7 @@ struct StateMapSnapshot {
 }
 
 static EMPTY: StateMapSnapshot = StateMapSnapshot {
-    entries: BTreeMap::new(),
+    entries: Entries::Tree(BTreeMap::new()),
     digest: OnceLock::new(),
     reflexive: OnceLock::new(),
 };
@@ -42,14 +159,19 @@ impl std::hash::Hash for StateMap {
 
 impl Serialize for StateMap {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.snapshot().entries.serialize(serializer)
+        serializer.collect_map(self.iter())
     }
 }
 
 impl<'de> Deserialize<'de> for StateMap {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let entries = BTreeMap::deserialize(deserializer)?;
-        Ok(if entries.is_empty() {
+        BTreeMap::deserialize(deserializer).map(|tree| Self::from_entries(Entries::Tree(tree)))
+    }
+}
+
+impl StateMap {
+    fn from_entries(entries: Entries) -> Self {
+        if entries.len() == 0 {
             Self::new()
         } else {
             Self(Some(Arc::new(StateMapSnapshot {
@@ -57,13 +179,23 @@ impl<'de> Deserialize<'de> for StateMap {
                 digest: OnceLock::new(),
                 reflexive: OnceLock::new(),
             })))
-        })
+        }
     }
-}
 
-impl StateMap {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Builds compact storage for a known set of static field names.
+    pub fn from_static_entries<const N: usize>(mut entries: [StaticEntry; N]) -> Self {
+        entries.sort_by_key(|(name, _)| *name);
+        if entries.windows(2).any(|fields| fields[0].0 == fields[1].0) {
+            Self::from_entries(Entries::Tree(BTreeMap::from(
+                entries.map(|(key, value)| (Cow::Borrowed(key), value)),
+            )))
+        } else {
+            Self::from_entries(Entries::Static(Box::new(entries)))
+        }
     }
 
     pub fn get(&self, key: &str) -> Option<&StateValue> {
@@ -94,7 +226,7 @@ impl StateMap {
 
     pub fn remove(&mut self, key: &str) -> Option<StateValue> {
         self.0.as_ref()?;
-        self.entries_mut().remove(key)
+        self.entries_mut().tree_mut().remove(key)
     }
 
     pub fn contains_key(&self, key: &str) -> bool {
@@ -102,14 +234,11 @@ impl StateMap {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.snapshot().entries.is_empty()
+        self.snapshot().entries.len() == 0
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&str, &StateValue)> {
-        self.snapshot()
-            .entries
-            .iter()
-            .map(|(key, value)| (key.as_ref(), value))
+        self.snapshot().entries.iter()
     }
 
     /// The content key is shared by snapshots until a branch edits this map.
@@ -122,9 +251,12 @@ impl StateMap {
 
     pub(crate) fn is_reflexive(&self) -> bool {
         let snapshot = self.snapshot();
-        *snapshot
-            .reflexive
-            .get_or_init(|| snapshot.entries.values().all(StateValue::is_reflexive))
+        *snapshot.reflexive.get_or_init(|| {
+            snapshot
+                .entries
+                .iter()
+                .all(|(_, value)| value.is_reflexive())
+        })
     }
 
     fn snapshot(&self) -> &StateMapSnapshot {
@@ -292,6 +424,27 @@ mod sharing_tests {
         ]);
         assert_eq!(shared, owned);
         assert_eq!(shared.semantic_digest(), crate::fingerprint(&raw));
+
+        let packed = StateMap::from_static_entries([
+            ("move_kind", "normal".into()),
+            ("actor", 4_u64.into()),
+        ]);
+        assert_eq!(packed, owned);
+        assert_eq!(packed.semantic_digest(), crate::fingerprint(&raw));
+
+        let mut branch = packed.clone();
+        branch.insert_static("actor", 5_u64);
+        owned.insert("actor", 5_u64);
+        assert!(matches!(branch.snapshot().entries, Entries::Static(_)));
+        assert_eq!(branch, owned);
+        assert_eq!(branch.semantic_digest(), owned.semantic_digest());
+
+        branch.insert("extra", true);
+        owned.insert("extra", true);
+        assert!(matches!(branch.snapshot().entries, Entries::Tree(_)));
+        assert_eq!(branch, owned);
+        assert_eq!(branch.semantic_digest(), owned.semantic_digest());
+        assert_eq!(packed.semantic_digest(), crate::fingerprint(&raw));
     }
     #[test]
     fn branches_keep_nested_values_isolated() {
