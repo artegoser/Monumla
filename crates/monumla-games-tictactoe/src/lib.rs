@@ -41,7 +41,7 @@ pub fn initial_state(config: Config) -> Result<GameState, RuleError> {
     s.add_player(PlayerState::new(CROSS))?;
     s.add_player(PlayerState::new(CIRCLE))?;
     s.ruleset_state.insert("connect", u64::from(config.connect));
-    s.set_active_players(vec![CROSS])?;
+    s.set_active_player(CROSS)?;
     Ok(s)
 }
 pub fn connect(s: &GameState) -> u16 {
@@ -195,7 +195,7 @@ impl InteractionRules for TicTacToeRules {
                 "Select an empty square".into(),
             ));
         };
-        if t.working.turn.active_players != vec![t.actor]
+        if t.working.turn.active_players.as_slice() != [t.actor]
             || outcome(&t.working).is_some()
             || t.working.entity_at(position)?.is_some()
         {
@@ -207,7 +207,7 @@ impl InteractionRules for TicTacToeRules {
         t.apply_step(a, |s| {
             let id = EntityId::new(s.entities.keys().map(|id| id.get()).max().unwrap_or(0) + 1);
             s.add_entity(EntityState::new(id, MARK, actor, position))?;
-            s.set_active_players(vec![if actor == CROSS { CIRCLE } else { CROSS }])?;
+            s.set_active_player(if actor == CROSS { CIRCLE } else { CROSS })?;
             Ok(())
         })?;
         Ok(InteractionFlow::FinishTurn)

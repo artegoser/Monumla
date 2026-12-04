@@ -146,12 +146,11 @@ impl InteractionRules for CheckersInteractionRules {
                                 !captured.is_empty(),
                                 promoted,
                             );
-                            tx.raw_state_mut()
-                                .set_active_players(vec![if player == WHITE {
-                                    BLACK
-                                } else {
-                                    WHITE
-                                }])?;
+                            tx.raw_state_mut().set_active_player(if player == WHITE {
+                                BLACK
+                            } else {
+                                WHITE
+                            })?;
                         }
                         Ok(continues)
                     })?

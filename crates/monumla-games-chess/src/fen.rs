@@ -34,7 +34,7 @@ impl ChessRules {
                 )))
             }
         };
-        state.set_active_players(vec![side_to_move.player()])?;
+        state.set_active_player(side_to_move.player())?;
 
         apply_castling_metadata(&mut state, fields[2])?;
 
@@ -110,7 +110,7 @@ impl ChessRules {
         let mut pawn_before = previous.remove_entity(pawn_id)?;
         pawn_before.position = previous_pawn_square;
         previous.add_entity(pawn_before)?;
-        previous.set_active_players(vec![mover.player()])?;
+        previous.set_active_player(mover.player())?;
         self.set_halfmove_clock(&mut previous, 0);
         if mover == ChessSide::Black {
             if fullmove_number <= 1 {
@@ -671,6 +671,9 @@ mod tests {
             .to_fen(timeline.current(), timeline.history())
             .unwrap()
             .ends_with(" 0 24"));
-        assert_eq!(timeline.current().turn.active_players, vec![WHITE_PLAYER]);
+        assert_eq!(
+            timeline.current().turn.active_players.as_slice(),
+            [WHITE_PLAYER]
+        );
     }
 }

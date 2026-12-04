@@ -174,9 +174,9 @@ pub fn state_from_config(config: GoConfig) -> Result<GameState, RuleError> {
                 position,
             ))?;
         }
-        state.set_active_players(vec![WHITE])?;
+        state.set_active_player(WHITE)?;
     } else {
-        state.set_active_players(vec![BLACK])?;
+        state.set_active_player(BLACK)?;
     }
     Ok(state)
 }
@@ -1470,7 +1470,7 @@ mod tests {
         assert_eq!(config.scoring, GoScoring::Territory);
         assert_eq!(config.handicap, 0);
         let state = state_from_config(config).unwrap();
-        assert_eq!(state.turn.active_players, vec![BLACK]);
+        assert_eq!(state.turn.active_players.as_slice(), [BLACK]);
         assert!(state.entities.is_empty());
     }
 
@@ -1479,7 +1479,7 @@ mod tests {
         let config = GoConfig::aga(19, GoScoring::Territory, 5).unwrap();
         let state = state_from_config(config).unwrap();
         assert_eq!(state.entities.len(), 5);
-        assert_eq!(state.turn.active_players, vec![WHITE]);
+        assert_eq!(state.turn.active_players.as_slice(), [WHITE]);
         assert_eq!(state_i64(&state, CONFIG_KOMI_HALF), 1);
         assert!(state.entity_at(Position::new(9, 9)).unwrap().is_some());
     }
@@ -1488,7 +1488,7 @@ mod tests {
     fn one_stone_handicap_needs_no_setup_stone_on_smaller_boards() {
         let state = state_from_config(GoConfig::aga(9, GoScoring::Territory, 1).unwrap()).unwrap();
         assert!(state.entities.is_empty());
-        assert_eq!(state.turn.active_players, vec![BLACK]);
+        assert_eq!(state.turn.active_players.as_slice(), [BLACK]);
         assert_eq!(state_i64(&state, CONFIG_KOMI_HALF), 1);
     }
 
@@ -1526,7 +1526,10 @@ mod tests {
         assert!(driver.turn().working.entity(EntityId::new(1)).is_err());
         assert!(driver.turn().working.entity(EntityId::new(2)).is_err());
         assert_eq!(state_u64(&driver.turn().working, PRISONERS_BLACK), 2);
-        assert_eq!(driver.turn().working.turn.active_players, vec![WHITE]);
+        assert_eq!(
+            driver.turn().working.turn.active_players.as_slice(),
+            [WHITE]
+        );
     }
 
     #[test]
@@ -1596,7 +1599,7 @@ mod tests {
         commit_choice(&mut timeline, "pass").unwrap();
         assert_eq!(state_u64(timeline.current(), PRISONERS_BLACK), 1);
         assert_eq!(phase(timeline.current()), PHASE_REVIEW);
-        assert_eq!(timeline.current().turn.active_players, vec![BLACK]);
+        assert_eq!(timeline.current().turn.active_players.as_slice(), [BLACK]);
     }
 
     #[test]
@@ -1610,7 +1613,7 @@ mod tests {
 
         timeline.undo().unwrap();
         assert_eq!(phase(timeline.current()), PHASE_PLAY);
-        assert_eq!(timeline.current().turn.active_players, vec![WHITE]);
+        assert_eq!(timeline.current().turn.active_players.as_slice(), [WHITE]);
         assert_eq!(state_u64(timeline.current(), PRISONERS_BLACK), 0);
         assert_eq!(state_u64(timeline.current(), PRISONERS_WHITE), 1);
 
@@ -1733,7 +1736,7 @@ mod tests {
         let mut timeline = GameTimeline::new(state).unwrap();
         commit_choice(&mut timeline, "review_done").unwrap();
         assert_eq!(phase(timeline.current()), PHASE_FINAL_WHITE_PASS);
-        assert_eq!(timeline.current().turn.active_players, vec![WHITE]);
+        assert_eq!(timeline.current().turn.active_players.as_slice(), [WHITE]);
         commit_choice(&mut timeline, "final_pass").unwrap();
         assert_eq!(phase(timeline.current()), PHASE_FINISHED);
         assert_eq!(state_u64(timeline.current(), PRISONERS_BLACK), 1);

@@ -223,7 +223,7 @@ fn forced_chain_commits_as_one_turn_and_undo_redo_restore_everything() {
     timeline.commit_turn(turn).unwrap();
     let after = timeline.current().clone();
     assert_eq!(after.entities.len(), 1);
-    assert_eq!(after.turn.active_players, [BLACK]);
+    assert_eq!(after.turn.active_players.as_slice(), [BLACK]);
     timeline.undo().unwrap();
     assert_eq!(timeline.current(), &state);
     timeline.redo().unwrap();

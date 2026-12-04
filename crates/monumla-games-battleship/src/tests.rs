@@ -63,7 +63,7 @@ fn miss_passes_turn_hit_retains_and_sunk_exposes_only_known_hull() {
         .find(|p| state.entity_at(*p).unwrap().is_none())
         .unwrap();
     shoot(&mut t, miss);
-    assert_eq!(t.current().turn.active_players, vec![SECOND]);
+    assert_eq!(t.current().turn.active_players.as_slice(), [SECOND]);
     let parts = fleet(t.current(), FIRST)
         .into_iter()
         .find(|(_, c)| c.len() == 4)
@@ -71,7 +71,7 @@ fn miss_passes_turn_hit_retains_and_sunk_exposes_only_known_hull() {
         .1;
     for (i, c) in parts.iter().enumerate() {
         shoot(&mut t, Position::new((c % 10) as u16, (c / 10) as u16));
-        assert_eq!(t.current().turn.active_players, vec![SECOND]);
+        assert_eq!(t.current().turn.active_players.as_slice(), [SECOND]);
         assert_eq!(
             shot(t.current(), FIRST, *c),
             if i == 3 { "sunk" } else { "hit" }

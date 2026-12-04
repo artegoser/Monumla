@@ -3,6 +3,7 @@ use crate::{
     TeamId,
 };
 use serde::{Deserialize, Serialize};
+use smallvec::SmallVec;
 use std::{
     collections::BTreeSet,
     ops::{Deref, DerefMut},
@@ -89,7 +90,7 @@ impl TeamState {
 
 #[derive(Clone, Debug, Default, PartialEq, Hash, Serialize, Deserialize)]
 pub struct TurnState {
-    pub active_players: Vec<PlayerId>,
+    pub active_players: SmallVec<[PlayerId; 1]>,
     pub state: TurnData,
 }
 
@@ -508,14 +509,14 @@ impl GameState {
     }
 
     pub fn set_active_players(&mut self, players: Vec<PlayerId>) -> Result<(), CoreError> {
-        let mut seen = BTreeSet::new();
-        for player in &players {
-            self.ensure_player(*player)?;
-            if !seen.insert(*player) {
-                return Err(CoreError::DuplicateActivePlayer(*player));
-            }
-        }
-        self.snapshot_mut().data.turn.active_players = players;
+        self.validate_active_players(&players)?;
+        self.snapshot_mut().data.turn.active_players = players.into();
+        Ok(())
+    }
+
+    pub fn set_active_player(&mut self, player: PlayerId) -> Result<(), CoreError> {
+        self.ensure_player(player)?;
+        self.snapshot_mut().data.turn.active_players = [player].into();
         Ok(())
     }
 
@@ -533,13 +534,7 @@ impl GameState {
             }
         }
 
-        let mut active = BTreeSet::new();
-        for player in &self.turn.active_players {
-            self.ensure_player(*player)?;
-            if !active.insert(*player) {
-                return Err(CoreError::DuplicateActivePlayer(*player));
-            }
-        }
+        self.validate_active_players(&self.turn.active_players)?;
 
         let mut ids_match = true;
         let mut entity_maps_reflexive = true;
@@ -612,6 +607,20 @@ impl GameState {
         } else {
             Err(CoreError::PlayerNotFound(player))
         }
+    }
+
+    fn validate_active_players(&self, players: &[PlayerId]) -> Result<(), CoreError> {
+        if let [player] = players {
+            return self.ensure_player(*player);
+        }
+        let mut seen = BTreeSet::new();
+        for &player in players {
+            self.ensure_player(player)?;
+            if !seen.insert(player) {
+                return Err(CoreError::DuplicateActivePlayer(player));
+            }
+        }
+        Ok(())
     }
 }
 

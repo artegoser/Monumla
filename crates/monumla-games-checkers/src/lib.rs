@@ -78,7 +78,7 @@ pub fn state_for_variant(variant: DraughtsVariant) -> GameState {
     );
     state.add_player(PlayerState::new(WHITE)).unwrap();
     state.add_player(PlayerState::new(BLACK)).unwrap();
-    state.set_active_players(vec![WHITE]).unwrap();
+    state.set_active_player(WHITE).unwrap();
     let rows = size / 2 - 1;
     let mut next = 1;
     for y in 0..size {

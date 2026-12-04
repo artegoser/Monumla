@@ -25,7 +25,7 @@ impl RuntimeDomain {
             // Outcome rules may examine only the active controller. Query the
             // removed entity's controller so every side's essential entities
             // survive capability probes, independently of storage/ID order.
-            probe.set_active_players(vec![entity.controller])?;
+            probe.set_active_player(entity.controller)?;
             let outcome = self.registry.outcome(RuleContext::from_state(&probe, None));
             if outcome.as_ref().map_or(true, |outcome| {
                 outcome.as_ref().is_some_and(|o| {
@@ -46,7 +46,7 @@ impl RuntimeDomain {
                     isolated.remove_entity(*id)?;
                 }
             }
-            isolated.set_active_players(vec![entity.controller])?;
+            isolated.set_active_player(entity.controller)?;
             // Removing other entities may itself end the game. Preserve enough
             // context for ordinary rules to expose the sample's capabilities.
             // Prefer another controller before adding supporting entities.

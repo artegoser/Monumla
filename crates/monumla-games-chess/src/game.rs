@@ -77,7 +77,7 @@ pub fn empty_chess_state() -> Result<GameState, ChessError> {
     state.add_team(TeamState::new(BLACK_TEAM))?;
     state.add_player(PlayerState::new(WHITE_PLAYER).with_team(WHITE_TEAM))?;
     state.add_player(PlayerState::new(BLACK_PLAYER).with_team(BLACK_TEAM))?;
-    state.set_active_players(vec![WHITE_PLAYER])?;
+    state.set_active_player(WHITE_PLAYER)?;
     Ok(state)
 }
 
@@ -753,7 +753,7 @@ impl ChessRules {
                     let next_fullmove = self.fullmove_number(state).saturating_add(1);
                     self.set_fullmove_number(state, next_fullmove);
                 }
-                state.set_active_players(vec![side.opponent().player()])?;
+                state.set_active_player(side.opponent().player())?;
             }
             if let Some((before, action)) = reaction {
                 self.game_rules.react(&before, &action, transaction)?;

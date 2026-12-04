@@ -128,7 +128,7 @@ mod tests {
         assert_eq!(state.board.width(), 8);
         assert_eq!(state.board.height(), 8);
         assert_eq!(state.entities.len(), 32);
-        assert_eq!(state.turn.active_players, vec![WHITE_PLAYER]);
+        assert_eq!(state.turn.active_players.as_slice(), [WHITE_PLAYER]);
         assert_eq!(
             state
                 .entity_at(Position::new(4, 0))
