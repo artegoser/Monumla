@@ -3,7 +3,10 @@ use crate::{
     Transaction,
 };
 use serde::{Deserialize, Serialize};
-use std::sync::{Arc, OnceLock};
+use std::{
+    hash::Hash,
+    sync::{Arc, OnceLock},
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RecordedAction {
@@ -42,9 +45,17 @@ pub struct TurnRecord {
     pub synthetic: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct History {
     turns: Vec<Arc<TurnRecord>>,
+    #[serde(skip)]
+    digest: OnceLock<u128>,
+}
+
+impl PartialEq for History {
+    fn eq(&self, other: &Self) -> bool {
+        self.turns == other.turns
+    }
 }
 
 impl History {
@@ -99,17 +110,51 @@ impl History {
             }
         }
         let mut next = self.clone();
-        next.turns.push(turn);
+        next.push(turn);
         Ok(next)
     }
 
+    fn digest(&self) -> u128 {
+        *self.digest.get_or_init(|| {
+            self.turns
+                .iter()
+                .fold(0, |prefix, turn| append_digest(prefix, turn))
+        })
+    }
+
     fn push(&mut self, turn: impl Into<Arc<TurnRecord>>) {
-        self.turns.push(turn.into());
+        let turn = turn.into();
+        if let Some(prefix) = self.digest.get_mut() {
+            *prefix = append_digest(*prefix, &turn);
+        }
+        self.turns.push(turn);
     }
 
     fn pop(&mut self) -> Option<Arc<TurnRecord>> {
+        self.digest.take();
         self.turns.pop()
     }
+}
+
+fn append_digest(prefix: u128, turn: &TurnRecord) -> u128 {
+    struct Identity<'a>(&'a TurnRecord);
+    impl Hash for Identity<'_> {
+        fn hash<H: std::hash::Hasher>(&self, hasher: &mut H) {
+            let turn = self.0;
+            turn.actor.hash(hasher);
+            turn.synthetic.hash(hasher);
+            turn.before.semantic_digest().hash(hasher);
+            turn.after.semantic_digest().hash(hasher);
+            turn.steps.len().hash(hasher);
+            for step in &turn.steps {
+                step.before.semantic_digest().hash(hasher);
+                step.after.semantic_digest().hash(hasher);
+                step.action.kind.hash(hasher);
+                step.action.data.hash(hasher);
+            }
+        }
+    }
+    crate::fingerprint(&(prefix, Identity(turn)))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -243,29 +288,13 @@ impl GameTimeline {
 
     /// Content identity with shared state digests; all committed history remains significant.
     pub fn semantic_digest(&self) -> u128 {
-        struct Identity<'a>(&'a GameTimeline);
-        impl std::hash::Hash for Identity<'_> {
-            fn hash<H: std::hash::Hasher>(&self, hasher: &mut H) {
-                let timeline = self.0;
-                timeline.current.semantic_digest().hash(hasher);
-                timeline.history.len().hash(hasher);
-                for turn in timeline.history.turns() {
-                    turn.actor.hash(hasher);
-                    turn.synthetic.hash(hasher);
-                    turn.before.semantic_digest().hash(hasher);
-                    turn.after.semantic_digest().hash(hasher);
-                    for step in &turn.steps {
-                        step.before.semantic_digest().hash(hasher);
-                        step.after.semantic_digest().hash(hasher);
-                        step.action.kind.hash(hasher);
-                        step.action.data.hash(hasher);
-                    }
-                }
-            }
-        }
-        *self
-            .digest
-            .get_or_init(|| crate::fingerprint(&Identity(self)))
+        *self.digest.get_or_init(|| {
+            crate::fingerprint(&(
+                self.current.semantic_digest(),
+                self.history.len(),
+                self.history.digest(),
+            ))
+        })
     }
 
     pub fn current(&self) -> &GameState {
@@ -421,5 +450,32 @@ mod digest_tests {
             branched,
             "History remains part of identity"
         );
+    }
+
+    #[test]
+    fn incremental_history_digest_matches_lazy_reconstruction() {
+        let player = PlayerId::new(1);
+        let mut state = GameState::new(1, 1).unwrap();
+        state.add_player(crate::PlayerState::new(player)).unwrap();
+        state.set_active_players(vec![player]).unwrap();
+        let mut cached = GameTimeline::new(state).unwrap();
+
+        for ply in 0..64_u64 {
+            let _ = cached.semantic_digest();
+            let mut turn = cached.begin_turn(player).unwrap();
+            let mut action = RecordedAction::new("advance");
+            action.data.insert("ply", ply);
+            turn.apply_step(action, |state| {
+                state.ruleset_state.insert("ply", ply);
+                Ok(())
+            })
+            .unwrap();
+            cached.commit_turn(turn).unwrap();
+
+            let mut uncached = cached.clone();
+            uncached.history.digest.take();
+            uncached.digest.take();
+            assert_eq!(cached.semantic_digest(), uncached.semantic_digest());
+        }
     }
 }
