@@ -24,7 +24,7 @@ const PENDING_Y: &str = "chess.pending_y";
 pub struct ChessInteractionRules {
     rules: ChessRules,
     history: Option<History>,
-    cache: RefCell<Box<InteractionCache>>,
+    cache: RefCell<InteractionCache>,
 }
 
 impl ChessInteractionRules {
@@ -122,7 +122,7 @@ impl ChessInteractionRules {
             .as_ref()
             .is_some_and(|cached| cached.shares_snapshot(state) || cached == state)
         {
-            **self.cache.borrow_mut() = InteractionCache {
+            *self.cache.borrow_mut() = InteractionCache {
                 state: Some(state.clone()),
                 ..Default::default()
             };
@@ -206,6 +206,7 @@ impl ChessInteractionRules {
         }
 
         let mut choices = Vec::new();
+        let selected = Self::selected_entity(draft);
         for entity in turn
             .working
             .entities
@@ -213,7 +214,8 @@ impl ChessInteractionRules {
             .filter(|entity| entity.controller == side.player())
         {
             let legal_moves = self.legal_moves(turn, entity.id)?;
-            let mut destinations = Vec::new();
+            let mut found = false;
+            let mut quiet_metadata = None;
             for &movement in legal_moves.iter() {
                 if tactical_only && !is_tactical(entity.entity_type, side, &movement) {
                     continue;
@@ -234,6 +236,14 @@ impl ChessInteractionRules {
                     continue;
                 }
 
+                if !found && !tactical_only {
+                    choices.push(ChoiceSpec::entity(entity.id).for_presentation());
+                }
+                found = true;
+                if selected.is_some_and(|selected| selected != entity.id) {
+                    continue;
+                }
+
                 let mut choice = ChoiceSpec::position(movement.to);
                 if self.rules.game_rule_count() == 0
                     && local_continuations.is_empty()
@@ -244,28 +254,16 @@ impl ChessInteractionRules {
                 {
                     choice = choice.with_direct_move(entity.id, movement.capture);
                 }
-                choice.data.insert("actor", u64::from(entity.id.get()));
-                if let Some(capture) = movement.capture {
-                    choice.data.insert("capture", u64::from(capture.get()));
-                }
-                choice.data.insert(
-                    "move_kind",
-                    match movement.kind {
-                        crate::ChessMoveKind::Normal => "normal",
-                        crate::ChessMoveKind::EnPassant { .. } => "en_passant",
-                        crate::ChessMoveKind::Castle { .. } => "castle",
-                    },
-                );
-                destinations.push(choice);
-            }
-            if destinations.is_empty() {
-                continue;
-            }
-            if !tactical_only {
-                choices.push(ChoiceSpec::entity(entity.id).for_presentation());
-            }
-            if Self::selected_entity(draft).map_or(true, |selected| selected == entity.id) {
-                choices.extend(destinations);
+                choice.data = if movement.kind == crate::ChessMoveKind::Normal
+                    && movement.capture.is_none()
+                {
+                    quiet_metadata
+                        .get_or_insert_with(|| movement_data(entity.id, &movement))
+                        .clone()
+                } else {
+                    movement_data(entity.id, &movement)
+                };
+                choices.push(choice);
             }
         }
 
@@ -474,6 +472,23 @@ impl InteractionRules for ChessInteractionRules {
 
 fn is_tactical(kind: EntityTypeId, side: ChessSide, movement: &PseudoMove) -> bool {
     movement.capture.is_some() || (kind == PAWN && movement.to.y == side.opponent().home_rank())
+}
+
+fn movement_data(actor: EntityId, movement: &PseudoMove) -> StateMap {
+    let mut data = StateMap::new();
+    data.insert_static("actor", u64::from(actor.get()));
+    if let Some(capture) = movement.capture {
+        data.insert_static("capture", u64::from(capture.get()));
+    }
+    data.insert_static(
+        "move_kind",
+        match movement.kind {
+            crate::ChessMoveKind::Normal => "normal",
+            crate::ChessMoveKind::EnPassant { .. } => "en_passant",
+            crate::ChessMoveKind::Castle { .. } => "castle",
+        },
+    );
+    data
 }
 
 fn standard_piece(piece: monumla_core::EntityTypeId) -> bool {

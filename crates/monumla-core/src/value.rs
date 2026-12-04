@@ -1,5 +1,6 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::{
+    borrow::Cow,
     collections::BTreeMap,
     sync::{Arc, OnceLock},
 };
@@ -7,9 +8,11 @@ use std::{
 #[derive(Clone, Debug, Default)]
 pub struct StateMap(Option<Arc<StateMapSnapshot>>);
 
+type Entries = BTreeMap<Cow<'static, str>, StateValue>;
+
 #[derive(Clone, Debug, Default)]
 struct StateMapSnapshot {
-    entries: BTreeMap<String, StateValue>,
+    entries: Entries,
     digest: OnceLock<u128>,
 }
 
@@ -69,7 +72,16 @@ impl StateMap {
         key: impl Into<String>,
         value: impl Into<StateValue>,
     ) -> Option<StateValue> {
-        self.entries_mut().insert(key.into(), value.into())
+        self.entries_mut()
+            .insert(Cow::Owned(key.into()), value.into())
+    }
+
+    pub fn insert_static(
+        &mut self,
+        key: &'static str,
+        value: impl Into<StateValue>,
+    ) -> Option<StateValue> {
+        self.entries_mut().insert(Cow::Borrowed(key), value.into())
     }
 
     pub fn remove(&mut self, key: &str) -> Option<StateValue> {
@@ -89,7 +101,7 @@ impl StateMap {
         self.snapshot()
             .entries
             .iter()
-            .map(|(key, value)| (key.as_str(), value))
+            .map(|(key, value)| (key.as_ref(), value))
     }
 
     /// The content key is shared by snapshots until a branch edits this map.
@@ -104,7 +116,7 @@ impl StateMap {
         self.0.as_deref().unwrap_or(&EMPTY)
     }
 
-    fn entries_mut(&mut self) -> &mut BTreeMap<String, StateValue> {
+    fn entries_mut(&mut self) -> &mut Entries {
         let snapshot = Arc::make_mut(self.0.get_or_insert_with(Arc::default));
         snapshot.digest.take();
         &mut snapshot.entries
@@ -226,6 +238,22 @@ impl std::hash::Hash for StateValue {
 #[cfg(test)]
 mod sharing_tests {
     use super::*;
+
+    #[test]
+    fn static_metadata_keys_have_the_same_content_as_owned_keys() {
+        let mut shared = StateMap::new();
+        shared.insert_static("actor", 4_u64);
+        shared.insert_static("move_kind", "normal");
+        let mut owned = StateMap::new();
+        owned.insert("actor".to_string(), 4_u64);
+        owned.insert("move_kind".to_string(), "normal");
+        let raw = BTreeMap::from([
+            ("actor".to_string(), StateValue::U64(4)),
+            ("move_kind".to_string(), StateValue::String("normal".into())),
+        ]);
+        assert_eq!(shared, owned);
+        assert_eq!(shared.semantic_digest(), crate::fingerprint(&raw));
+    }
     #[test]
     fn branches_keep_nested_values_isolated() {
         let mut nested = StateMap::new();
