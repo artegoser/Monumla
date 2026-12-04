@@ -163,8 +163,10 @@ impl InteractionRules for BattleshipRules {
                                         )
                                     }),
                             );
-                            c.data.insert("ship", index as u64);
-                            c.data.insert("vertical", vertical);
+                            c.data = StateMap::from_static_entries([
+                                ("ship", (index as u64).into()),
+                                ("vertical", vertical.into()),
+                            ]);
                             out.push(c);
                         }
                     }
@@ -391,10 +393,13 @@ impl InteractionRules for BattleshipRules {
                     next.set_active_players(vec![target])?;
                 }
                 action.kind = "battleship.shot".into();
-                action
-                    .data
-                    .insert("notation", format!("{} · {result}", coordinate(cell)));
-                action.data.insert("result", result);
+                action.data = StateMap::from_static_entries([
+                    (
+                        "notation",
+                        format!("{} · {result}", coordinate(cell)).into(),
+                    ),
+                    ("result", result.into()),
+                ]);
             }
             (_, "battle") => return Err(reject("Illegal fleet action")),
             _ => return Err(reject("Invalid phase")),

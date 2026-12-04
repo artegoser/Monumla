@@ -55,12 +55,22 @@ impl Entries {
     }
 
     fn insert(&mut self, key: Cow<'static, str>, value: StateValue) -> Option<StateValue> {
-        if let Self::Static(entries) = self {
-            if let Ok(index) = entries.binary_search_by(|(name, _)| name.cmp(&key.as_ref())) {
-                return Some(std::mem::replace(&mut entries[index].1, value));
+        match self {
+            Self::Tree(entries) => entries.insert(key, value),
+            Self::Static(entries) => {
+                if let Ok(index) = entries.binary_search_by(|(name, _)| name.cmp(&key.as_ref())) {
+                    return Some(std::mem::replace(&mut entries[index].1, value));
+                }
+                self.tree_mut().insert(key, value)
             }
         }
-        self.tree_mut().insert(key, value)
+    }
+
+    fn is_reflexive(&self) -> bool {
+        match self {
+            Self::Tree(entries) => entries.values().all(StateValue::is_reflexive),
+            Self::Static(entries) => entries.iter().all(|(_, value)| value.is_reflexive()),
+        }
     }
 
     fn tree_mut(&mut self) -> &mut TreeEntries {
@@ -159,7 +169,12 @@ impl std::hash::Hash for StateMap {
 
 impl Serialize for StateMap {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_map(self.iter())
+        match &self.snapshot().entries {
+            Entries::Tree(entries) => entries.serialize(serializer),
+            Entries::Static(entries) => {
+                serializer.collect_map(entries.iter().map(|(key, value)| (*key, value)))
+            }
+        }
     }
 }
 
@@ -195,6 +210,31 @@ impl StateMap {
             )))
         } else {
             Self::from_entries(Entries::Static(Box::new(entries)))
+        }
+    }
+
+    /// Adds or replaces fixed fields in one update.
+    pub fn with_static_entries<const N: usize>(mut self, fields: [StaticEntry; N]) -> Self {
+        if N == 0 {
+            return self;
+        }
+        if let Entries::Static(entries) = &self.snapshot().entries {
+            let mut merged = Vec::with_capacity(entries.len() + N);
+            merged.extend_from_slice(entries);
+            for (key, value) in fields {
+                match merged.binary_search_by_key(&key, |(name, _)| *name) {
+                    Ok(index) => merged[index].1 = value,
+                    Err(index) => merged.insert(index, (key, value)),
+                }
+            }
+            Self::from_entries(Entries::Static(merged.into_boxed_slice()))
+        } else {
+            self.entries_mut().tree_mut().extend(
+                fields
+                    .into_iter()
+                    .map(|(name, value)| (Cow::Borrowed(name), value)),
+            );
+            self
         }
     }
 
@@ -251,12 +291,9 @@ impl StateMap {
 
     pub(crate) fn is_reflexive(&self) -> bool {
         let snapshot = self.snapshot();
-        *snapshot.reflexive.get_or_init(|| {
-            snapshot
-                .entries
-                .iter()
-                .all(|(_, value)| value.is_reflexive())
-        })
+        *snapshot
+            .reflexive
+            .get_or_init(|| snapshot.entries.is_reflexive())
     }
 
     fn snapshot(&self) -> &StateMapSnapshot {

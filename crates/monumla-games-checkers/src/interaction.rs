@@ -55,10 +55,14 @@ impl InteractionRules for CheckersInteractionRules {
                 continue;
             }
             let mut choice = ChoiceSpec::position(movement.landings[0]);
-            choice.data.insert("actor", u64::from(movement.actor.get()));
-            if let Some(capture) = movement.captures.first() {
-                choice.data.insert("capture", u64::from(capture.get()));
-            }
+            let actor = ("actor", u64::from(movement.actor.get()).into());
+            choice.data = match movement.captures.first() {
+                Some(capture) => StateMap::from_static_entries([
+                    actor,
+                    ("capture", u64::from(capture.get()).into()),
+                ]),
+                None => StateMap::from_static_entries([actor]),
+            };
             if !choices.contains(&choice) {
                 choices.push(choice);
             }
@@ -101,9 +105,10 @@ impl InteractionRules for CheckersInteractionRules {
                 let was_king = is_king(before.entity(actor)?);
                 let variant = DraughtsVariant::from_state(&turn.working);
                 let mut action = RecordedAction::new("checkers.move");
-                action.data = choice.data.clone();
-                action.data.insert("to_x", u64::from(position.x));
-                action.data.insert("to_y", u64::from(position.y));
+                action.data = choice.data.clone().with_static_entries([
+                    ("to_x", u64::from(position.x).into()),
+                    ("to_y", u64::from(position.y).into()),
+                ]);
                 let continues = turn
                     .apply_transaction(action, |tx| -> Result<bool, InteractionError> {
                         tx.move_entity(actor, position)?;
