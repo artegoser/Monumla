@@ -1,4 +1,6 @@
-use crate::{Board, CoreError, EntityId, EntityTypeId, PlayerId, Position, StateMap, TeamId};
+use crate::{
+    Board, CoreError, EntityId, EntityTypeId, PlayerId, Position, SharedMap, StateMap, TeamId,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -12,8 +14,8 @@ pub type TeamData = StateMap;
 pub type RulesetState = StateMap;
 pub type TurnData = StateMap;
 pub type EntityStore = BTreeMap<EntityId, EntityState>;
-pub type PlayerStore = BTreeMap<PlayerId, PlayerState>;
-pub type TeamStore = BTreeMap<TeamId, TeamState>;
+pub type PlayerStore = SharedMap<PlayerId, PlayerState>;
+pub type TeamStore = SharedMap<TeamId, TeamState>;
 
 #[derive(Clone, Debug, PartialEq, Hash, Serialize, Deserialize)]
 pub struct EntityState {
@@ -196,8 +198,8 @@ impl GameState {
                 data.board.semantic_digest(),
                 data.entities.len(),
                 self.0.entity_digest(),
-                &data.players,
-                &data.teams,
+                data.players.semantic_digest(),
+                data.teams.semantic_digest(),
                 &data.turn,
                 data.ruleset_state.semantic_digest(),
             ))

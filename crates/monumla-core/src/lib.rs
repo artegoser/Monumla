@@ -12,6 +12,7 @@ mod ids;
 mod information;
 mod interaction;
 mod rules;
+mod shared_map;
 mod state;
 mod transaction;
 mod value;
@@ -37,6 +38,7 @@ pub use rules::{
     AbilityRule, EntityPresentation, EntityRule, EntityRuleContext, GameOutcome, GameRule,
     GameRuleSet, OutcomeRule, RuleContext, RuleError, RuleRegistry,
 };
+pub use shared_map::SharedMap;
 pub use state::{
     EntityData, EntityState, EntityStore, GameState, PlayerData, PlayerState, PlayerStore,
     RulesetState, TeamData, TeamState, TeamStore, TurnData, TurnState,
