@@ -193,7 +193,7 @@ impl GameState {
         *self.0.digest.get_or_init(|| {
             let data = &self.0.data;
             crate::fingerprint(&(
-                &data.board,
+                data.board.semantic_digest(),
                 data.entities.len(),
                 self.0.entity_digest(),
                 &data.players,
@@ -344,7 +344,9 @@ impl GameState {
         E: From<CoreError>,
     {
         let from = self.entity(id)?.position;
-        self.snapshot_mut().entity_digest.take();
+        let snapshot = self.snapshot_mut();
+        snapshot.entity_digest.take();
+        snapshot.data.board.clear_cached_digest();
         let removed = removed
             .map(|entity| self.remove_entity(entity))
             .transpose()?;
@@ -427,15 +429,7 @@ impl GameState {
 
         // Every stored ID already occupies its declared square. When the
         // counts agree, those distinct squares exhaust the occupied cells.
-        if ids_match
-            && self
-                .board
-                .cells()
-                .iter()
-                .filter(|cell| cell.is_some())
-                .count()
-                == self.entities.len()
-        {
+        if ids_match && self.board.occupied_count() == self.entities.len() {
             return Ok(());
         }
 

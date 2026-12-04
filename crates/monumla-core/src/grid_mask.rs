@@ -95,6 +95,7 @@ impl Grid64 {
         if board.width() != self.width
             || board.height() != self.height
             || cells.len() != self.width as usize * self.height as usize
+            || board.occupied_count() != state.entities.len()
         {
             return None;
         }
@@ -108,9 +109,6 @@ impl Grid64 {
             let bit = 1 << index;
             occupied |= bit;
             *groups.get_mut(classify(entity)?)? |= bit;
-        }
-        if occupied.count_ones() as usize != cells.iter().filter(|cell| cell.is_some()).count() {
-            return None;
         }
         Some((occupied, groups))
     }

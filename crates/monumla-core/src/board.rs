@@ -1,6 +1,6 @@
 use crate::{CoreError, EntityId};
 use serde::{Deserialize, Serialize};
-use std::fmt;
+use std::{fmt, hash::Hash, sync::OnceLock};
 
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
@@ -22,11 +22,29 @@ impl fmt::Display for Position {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Board {
     width: u16,
     height: u16,
     cells: Vec<Option<EntityId>>,
+    #[serde(skip)]
+    occupied: OnceLock<usize>,
+    #[serde(skip)]
+    placement_digest: OnceLock<u128>,
+}
+
+impl PartialEq for Board {
+    fn eq(&self, other: &Self) -> bool {
+        self.width == other.width && self.height == other.height && self.cells == other.cells
+    }
+}
+
+impl Hash for Board {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.width.hash(state);
+        self.height.hash(state);
+        self.cells.hash(state);
+    }
 }
 
 impl Board {
@@ -43,6 +61,8 @@ impl Board {
             width,
             height,
             cells: vec![None; len],
+            occupied: OnceLock::from(0),
+            placement_digest: OnceLock::new(),
         })
     }
 
@@ -72,6 +92,32 @@ impl Board {
         &self.cells
     }
 
+    pub(crate) fn occupied_count(&self) -> usize {
+        *self
+            .occupied
+            .get_or_init(|| self.cells.iter().filter(|cell| cell.is_some()).count())
+    }
+
+    pub(crate) fn semantic_digest(&self) -> u128 {
+        let placement = self.placement_digest.get_or_init(|| {
+            self.cells
+                .iter()
+                .enumerate()
+                .fold(0, |digest, (index, entity)| {
+                    digest ^ entity.map_or(0, |entity| Self::cell_digest(index, entity))
+                })
+        });
+        crate::fingerprint(&(self.width, self.height, self.cells.len(), placement))
+    }
+
+    fn cell_digest(index: usize, entity: EntityId) -> u128 {
+        crate::fingerprint(&(index, entity))
+    }
+
+    pub(crate) fn clear_cached_digest(&mut self) {
+        self.placement_digest.take();
+    }
+
     pub(crate) fn place(&mut self, position: Position, entity: EntityId) -> Result<(), CoreError> {
         let index = self.index(position)?;
         if let Some(existing) = self.cells[index] {
@@ -81,6 +127,12 @@ impl Board {
             });
         }
         self.cells[index] = Some(entity);
+        if let Some(count) = self.occupied.get_mut() {
+            *count += 1;
+        }
+        if let Some(digest) = self.placement_digest.get_mut() {
+            *digest ^= Self::cell_digest(index, entity);
+        }
         Ok(())
     }
 
@@ -92,6 +144,12 @@ impl Board {
         let index = self.index(position)?;
         if self.cells[index] == Some(expected) {
             self.cells[index] = None;
+            if let Some(count) = self.occupied.get_mut() {
+                *count -= 1;
+            }
+            if let Some(digest) = self.placement_digest.get_mut() {
+                *digest ^= Self::cell_digest(index, expected);
+            }
         }
         Ok(())
     }
@@ -125,5 +183,29 @@ impl Board {
             return Err(CoreError::PositionOutOfBounds(position));
         }
         Ok(usize::from(position.y) * usize::from(self.width) + usize::from(position.x))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn occupied_counts_and_digests_follow_board_mutations() {
+        let mut board = Board::new(4, 4).unwrap();
+        let position = Position::new(1, 2);
+        let entity = EntityId::new(0);
+        let empty = board.semantic_digest();
+        board.place(position, entity).unwrap();
+        assert_eq!(board.occupied_count(), 1);
+        let digest = board.semantic_digest();
+        assert_ne!(digest, empty);
+        board.clear(position, EntityId::new(1)).unwrap();
+        assert_eq!(board.semantic_digest(), digest);
+        board.clear_cached_digest();
+        assert_eq!(board.semantic_digest(), digest);
+        board.clear(position, entity).unwrap();
+        assert_eq!(board.occupied_count(), 0);
+        assert_eq!(board.semantic_digest(), empty);
     }
 }
