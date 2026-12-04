@@ -1,7 +1,8 @@
 use crate::{ChessError, ChessRules, ChessSide, PseudoMove, PAWN};
 use monumla_core::{
-    Choice, ChoiceInput, ChoiceKind, ChoiceSpec, ChoiceSummary, EntityId, EntityTypeId, History,
-    InteractionError, InteractionFlow, InteractionRules, RuleContext, StateMap, TurnSession,
+    Choice, ChoiceInput, ChoiceKind, ChoiceSpec, ChoiceSummary, EntityId, EntityState,
+    EntityTypeId, History, InteractionError, InteractionFlow, InteractionRules, RuleContext,
+    StateMap, TurnSession,
 };
 
 use std::{
@@ -86,6 +87,14 @@ impl ChessInteractionRules {
 
     fn rule_error(error: ChessError) -> InteractionError {
         InteractionError::RuleViolation(error.to_string())
+    }
+
+    fn move_summary(&self, entity: &EntityState) -> Option<ChoiceSummary> {
+        self.cache
+            .borrow()
+            .safety
+            .as_ref()
+            .and_then(|safety| safety.move_summary(entity))
     }
 
     fn legal_moves(
@@ -213,6 +222,12 @@ impl ChessInteractionRules {
             .values()
             .filter(|entity| entity.controller == side.player())
         {
+            if self
+                .move_summary(entity)
+                .is_some_and(|summary| summary.count == 0 || (tactical_only && !summary.tactical))
+            {
+                continue;
+            }
             let legal_moves = self.legal_moves(turn, entity.id)?;
             let mut found = false;
             let mut quiet_metadata = None;
@@ -334,6 +349,12 @@ impl InteractionRules for ChessInteractionRules {
         {
             if entity.owner != entity.controller || !standard_piece(entity.entity_type) {
                 return Ok(None);
+            }
+            if let Some(quick) = self.move_summary(entity) {
+                summary.count += quick.count;
+                summary.quiet_move |= quick.quiet_move;
+                summary.tactical |= quick.tactical;
+                continue;
             }
             let moves = self.legal_moves(turn, entity.id)?;
             if !moves.is_empty() {

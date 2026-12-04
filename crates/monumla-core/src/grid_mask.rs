@@ -132,6 +132,17 @@ impl Ray64 {
             0
         }
     }
+
+    /// Returns cells along the ray through the first occupied cell.
+    #[inline]
+    pub fn reachable(&self, origin: usize, occupied: u64) -> u64 {
+        let blocker = self.nearest(origin, occupied);
+        if blocker == 0 {
+            self.masks[origin]
+        } else {
+            self.masks[origin] ^ self.masks[blocker.trailing_zeros() as usize]
+        }
+    }
 }
 
 #[cfg(test)]
@@ -147,6 +158,8 @@ mod tests {
         assert_eq!(grid.ray(1, 0).nearest(0, 0b1100), 0b0100);
         assert_eq!(grid.ray(-1, 0).nearest(3, 0b0101), 0b0100);
         assert_eq!(grid.ray(1, 0).nearest(3, 0b1_0000), 0);
+        assert_eq!(grid.ray(1, 0).reachable(0, 0b1100), 0b0110);
+        assert_eq!(grid.ray(-1, 0).reachable(3, 0b0101), 0b0100);
         assert!(Grid64::new(9, 8).is_none());
     }
 }

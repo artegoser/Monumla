@@ -1,5 +1,5 @@
 use crate::{pieces, ChessSide, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK};
-use monumla_core::{EntityTypeId, GameState, Grid64, Position, Ray64};
+use monumla_core::{ChoiceSummary, EntityState, EntityTypeId, GameState, Grid64, Position, Ray64};
 
 const GRID: Grid64 = match Grid64::new(8, 8) {
     Some(grid) => grid,
@@ -21,6 +21,7 @@ const fn pawn_attackers(side: ChessSide) -> [u64; 64] {
 pub(crate) struct AttackMasks {
     occupied: u64,
     pieces: [u64; 12],
+    sides: [u64; 2],
 }
 
 impl AttackMasks {
@@ -30,11 +31,104 @@ impl AttackMasks {
             let slot = (entity.entity_type.get() as usize).checked_sub(1)?;
             (slot < 6).then_some(side_offset(side) + slot)
         })?;
-        Some(Self { occupied, pieces })
+        let side_mask = |start: usize| {
+            pieces[start..start + 6]
+                .iter()
+                .copied()
+                .fold(0, |all, mask| all | mask)
+        };
+        Some(Self {
+            occupied,
+            pieces,
+            sides: [side_mask(0), side_mask(6)],
+        })
     }
 
     pub(crate) fn attacked(&self, by: ChessSide, target: Position) -> bool {
         self.attacked_on(by, target, self.occupied, 0)
+    }
+
+    #[inline]
+    fn piece(&self, side: ChessSide, kind: EntityTypeId) -> u64 {
+        self.pieces[side_offset(side) + kind.get() as usize - 1]
+    }
+
+    pub(crate) fn pinned(&self, side: ChessSide, king: Position) -> u64 {
+        let square = square_index(king);
+        let allied = self.sides[side_index(side)];
+        let enemy = side.opponent();
+        let queens = self.piece(enemy, QUEEN);
+        let along = |rays: &[Ray64; 4], sliders: u64| -> u64 {
+            if sliders == 0 {
+                return 0;
+            }
+            rays.iter().fold(0, |pinned, ray| {
+                let blocker = ray.nearest(square, self.occupied) & allied;
+                if blocker != 0 && ray.nearest(square, self.occupied & !blocker) & sliders != 0 {
+                    pinned | blocker
+                } else {
+                    pinned
+                }
+            })
+        };
+        along(&ORTHOGONAL, queens | self.piece(enemy, ROOK))
+            | along(&DIAGONAL, queens | self.piece(enemy, BISHOP))
+    }
+
+    /// Summarizes an unpinned piece when ordinary moves cannot expose check.
+    pub(crate) fn move_summary(
+        &self,
+        side: ChessSide,
+        entity: &EntityState,
+    ) -> Option<ChoiceSummary> {
+        let square = square_index(entity.position);
+        let allied = self.sides[side_index(side)];
+        let visible = |rays: &[Ray64; 4]| {
+            rays.iter().fold(0, |targets, ray| {
+                targets | ray.reachable(square, self.occupied)
+            })
+        };
+        let targets = match entity.entity_type {
+            PAWN if entity.position.y != pieces::pawn::en_passant_rank(side) => {
+                self.pawn_targets(side, square, entity.position.y, allied)
+            }
+            KNIGHT => KNIGHT_ATTACKERS[square],
+            BISHOP => visible(&DIAGONAL),
+            ROOK => visible(&ORTHOGONAL),
+            QUEEN => visible(&ORTHOGONAL) | visible(&DIAGONAL),
+            _ => return None,
+        };
+        let targets = targets & !(allied | self.piece(side.opponent(), KING));
+        let promotion = if entity.entity_type == PAWN {
+            0xff_u64 << (8 * side.opponent().home_rank())
+        } else {
+            0
+        };
+        let tactical = self.occupied | promotion;
+        let moves = targets.count_ones() as usize;
+        Some(ChoiceSummary {
+            count: moves + usize::from(moves != 0),
+            quiet_move: targets & !tactical != 0,
+            tactical: targets & tactical != 0,
+        })
+    }
+
+    fn pawn_targets(&self, side: ChessSide, square: usize, rank: u16, allied: u64) -> u64 {
+        let shift = |cells: u64| match side {
+            ChessSide::White => cells << 8,
+            ChessSide::Black => cells >> 8,
+        };
+        let one = shift(1 << square) & !self.occupied;
+        let two = if rank == side.pawn_start_rank() {
+            shift(one) & !self.occupied
+        } else {
+            0
+        };
+        let diagonals = match side {
+            ChessSide::White => BLACK_PAWN_ATTACKERS[square],
+            ChessSide::Black => WHITE_PAWN_ATTACKERS[square],
+        };
+        one | two | (diagonals & self.occupied & !allied)
     }
 
     pub(crate) fn attacked_after_move(
@@ -52,8 +146,7 @@ impl AttackMasks {
 
     fn attacked_on(&self, by: ChessSide, target: Position, occupied: u64, removed: u64) -> bool {
         let square = square_index(target);
-        let piece =
-            |kind: EntityTypeId| self.pieces[side_offset(by) + kind.get() as usize - 1] & !removed;
+        let piece = |kind: EntityTypeId| self.piece(by, kind) & !removed;
         let pawn_origins = match by {
             ChessSide::White => WHITE_PAWN_ATTACKERS[square],
             ChessSide::Black => BLACK_PAWN_ATTACKERS[square],
@@ -76,9 +169,13 @@ impl AttackMasks {
 }
 
 const fn side_offset(side: ChessSide) -> usize {
+    side_index(side) * 6
+}
+
+const fn side_index(side: ChessSide) -> usize {
     match side {
         ChessSide::White => 0,
-        ChessSide::Black => 6,
+        ChessSide::Black => 1,
     }
 }
 
@@ -86,14 +183,91 @@ fn square_index(position: Position) -> usize {
     GRID.index(position).expect("position from an 8 by 8 board")
 }
 
-fn bit_at(position: Position) -> u64 {
+pub(crate) fn bit_at(position: Position) -> u64 {
     1 << square_index(position)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ChessMoveKind, ChessRules};
+    use crate::{interaction::is_tactical, ChessInteractionRules, ChessMoveKind, ChessRules};
+    use monumla_core::{ChoiceKind, EntityId, InteractionRules, StateMap};
+
+    #[test]
+    fn masked_choice_summaries_match_starting_choices() {
+        let rules = ChessRules::standard();
+        for fen in [
+            crate::STANDARD_FEN,
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+            "4k3/8/8/r4pPK/8/8/8/8 w - f6 0 2",
+            "4k3/P7/8/8/8/8/4r3/4K3 w - - 0 1",
+            "4k2r/6P1/8/8/8/8/8/4K3 w - - 0 1",
+            "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 11",
+        ] {
+            let game = rules.from_fen(fen).unwrap();
+            let timeline = &game.timeline;
+            let state = timeline.current();
+            let side = rules.side_to_move(state).unwrap();
+            let turn = timeline.begin_turn(side.player()).unwrap();
+            let interaction = ChessInteractionRules::with_history(&rules, timeline.history());
+            let summary = interaction.summarize_choices(&turn).unwrap().unwrap();
+            let choices = interaction.choices(&turn, &StateMap::new()).unwrap();
+            let mut expected = Vec::new();
+            let mut count = 0;
+            let mut quiet_move = false;
+            let mut tactical = false;
+            for actor in state
+                .entities
+                .values()
+                .filter(|entity| entity.controller == side.player())
+            {
+                let moves = rules
+                    .legal_moves_with_history(state, Some(timeline.history()), actor.id)
+                    .unwrap();
+                count += moves.len() + usize::from(!moves.is_empty());
+                for movement in moves {
+                    expected.push((actor.id, movement.to));
+                    let captures_or_promotes = is_tactical(actor.entity_type, side, &movement);
+                    quiet_move |= !captures_or_promotes;
+                    tactical |= captures_or_promotes;
+                }
+            }
+            let actual: Vec<_> = choices
+                .iter()
+                .filter_map(|choice| {
+                    if let ChoiceKind::SelectPosition { position } = choice.kind {
+                        let id = choice
+                            .data
+                            .get("actor")
+                            .and_then(|value| value.as_u64())
+                            .unwrap();
+                        Some((EntityId::new(id as u32), position))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            assert_eq!(actual, expected, "{fen}");
+            count += choices
+                .iter()
+                .filter(|choice| {
+                    !matches!(
+                        choice.kind,
+                        ChoiceKind::SelectEntity { .. } | ChoiceKind::SelectPosition { .. }
+                    )
+                })
+                .count();
+            assert_eq!(
+                summary,
+                ChoiceSummary {
+                    count,
+                    quiet_move,
+                    tactical
+                },
+                "{fen}"
+            );
+        }
+    }
 
     #[test]
     fn masks_match_ordinary_attacks_with_blocked_rays_and_both_pawn_directions() {

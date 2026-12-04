@@ -1,14 +1,14 @@
 use crate::{
-    attack_masks::AttackMasks,
+    attack_masks::{bit_at, AttackMasks},
     piece::{has_moved, set_has_moved},
     pieces::king::castling_moves,
     Bishop, ChessError, ChessMoveKind, ChessPieceContext, ChessPieceRule, ChessSide, King, Knight,
     Pawn, PseudoMove, Queen, Rook, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK,
 };
 use monumla_core::{
-    Choice, ChoiceInput, ChoiceSpec, EntityId, EntityPresentation, EntityState, EntityTypeId,
-    GameRule, GameRuleSet, GameState, History, InteractionFlow, PlayerId, PlayerState, Position,
-    RecordedAction, RuleContext, StateMap, TeamId, TeamState, TurnSession,
+    Choice, ChoiceInput, ChoiceSpec, ChoiceSummary, EntityId, EntityPresentation, EntityState,
+    EntityTypeId, GameRule, GameRuleSet, GameState, History, InteractionFlow, PlayerId,
+    PlayerState, Position, RecordedAction, RuleContext, StateMap, TeamId, TeamState, TurnSession,
 };
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -155,6 +155,20 @@ pub(crate) struct KingSafety {
     pub(crate) square: Position,
     pub(crate) in_check: bool,
     masks: Option<AttackMasks>,
+    pins: u64,
+}
+
+impl KingSafety {
+    pub(crate) fn move_summary(&self, entity: &EntityState) -> Option<ChoiceSummary> {
+        let masks = self.masks.as_ref()?;
+        if self.in_check
+            || entity.owner != self.side.player()
+            || self.pins & bit_at(entity.position) != 0
+        {
+            return None;
+        }
+        masks.move_summary(self.side, entity)
+    }
 }
 
 impl ChessRules {
@@ -362,11 +376,13 @@ impl ChessRules {
             Some(masks) => masks.attacked(side.opponent(), square),
             None => self.is_square_attacked(state, side.opponent(), square)?,
         };
+        let pins = masks.as_ref().map_or(0, |masks| masks.pinned(side, square));
         Ok(KingSafety {
             side,
             square,
             in_check,
             masks,
+            pins,
         })
     }
 
@@ -419,9 +435,14 @@ impl ChessRules {
                     Some(assessment) => assessment.square,
                     None => state.entity(self.king(state, side)?)?.position,
                 };
-                let safe = if cached.is_some_and(|assessment| assessment.in_check)
-                    || self.could_uncover_check(state, side, square, actor.position)?
-                {
+                let could_uncover = if cached.is_some_and(|assessment| assessment.in_check) {
+                    true
+                } else if let Some(known) = cached.filter(|assessment| assessment.masks.is_some()) {
+                    known.pins & bit_at(actor.position) != 0
+                } else {
+                    self.could_uncover_check(state, side, square, actor.position)?
+                };
+                let safe = if could_uncover {
                     false
                 } else if cached.is_some() {
                     true
@@ -432,6 +453,7 @@ impl ChessRules {
                         square,
                         in_check,
                         masks: None,
+                        pins: 0,
                     });
                     !in_check
                 };
@@ -557,10 +579,17 @@ impl ChessRules {
             .values()
             .filter(|entity| entity.owner == side.player() && entity.controller == entity.owner)
         {
-            if !self
-                .legal_moves_up_to(state, history, entity.id, safety, 1, true)?
-                .is_empty()
-            {
+            let summary = safety
+                .as_ref()
+                .and_then(|assessment| assessment.move_summary(entity));
+            let quiet = if let Some(summary) = summary {
+                summary.quiet_move
+            } else {
+                !self
+                    .legal_moves_up_to(state, history, entity.id, safety, 1, true)?
+                    .is_empty()
+            };
+            if quiet {
                 return Ok(true);
             }
         }
