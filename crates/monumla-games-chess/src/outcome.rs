@@ -6,7 +6,7 @@ use crate::{
 };
 use monumla_core::{
     EntityTypeId, GameOutcome, GameState, History, OutcomeRule, PlayerId, Position, RuleContext,
-    RuleError, StateMap, StateValue, TurnMemo, TurnRecord,
+    RuleError, StateValue, TurnMemo, TurnRecord,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -16,13 +16,6 @@ pub(crate) const FULL_MOVE_NUMBER: &str = "chess.fullmove_number";
 const EXPLICIT_OUTCOME: &str = "chess.outcome";
 const EXPLICIT_WINNER: &str = "chess.outcome_winner";
 const EXPLICIT_LOSER: &str = "chess.outcome_loser";
-
-pub(crate) fn initial_move_clocks(halfmove: u16, fullmove: u32) -> StateMap {
-    StateMap::from_static_entries([
-        (HALF_MOVE_CLOCK, u64::from(halfmove).into()),
-        (FULL_MOVE_NUMBER, u64::from(fullmove.max(1)).into()),
-    ])
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

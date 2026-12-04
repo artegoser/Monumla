@@ -13,6 +13,8 @@ pub struct StateMap(Option<Arc<StateMapSnapshot>>);
 type TreeEntries = BTreeMap<Cow<'static, str>, StateValue>;
 type StaticEntry = (&'static str, StateValue);
 
+const STATIC_INSERT_LIMIT: usize = 8;
+
 #[derive(Clone, Debug)]
 enum Entries {
     Tree(TreeEntries),
@@ -58,8 +60,17 @@ impl Entries {
         match self {
             Self::Tree(entries) => entries.insert(key, value),
             Self::Static(entries) => {
-                if let Ok(index) = entries.binary_search_by(|(name, _)| name.cmp(&key.as_ref())) {
+                let index = entries.binary_search_by(|(name, _)| name.cmp(&key.as_ref()));
+                if let Ok(index) = index {
                     return Some(std::mem::replace(&mut entries[index].1, value));
+                }
+                if let (Err(index), Cow::Borrowed(name)) = (index, &key) {
+                    if entries.len() < STATIC_INSERT_LIMIT {
+                        let mut updated = std::mem::take(entries).into_vec();
+                        updated.insert(index, (*name, value));
+                        *entries = updated.into_boxed_slice();
+                        return None;
+                    }
                 }
                 self.tree_mut().insert(key, value)
             }
@@ -218,6 +229,9 @@ impl StateMap {
         if N == 0 {
             return self;
         }
+        if self.0.is_none() {
+            return Self::from_static_entries(fields);
+        }
         if let Entries::Static(entries) = &self.snapshot().entries {
             let mut merged = Vec::with_capacity(entries.len() + N);
             merged.extend_from_slice(entries);
@@ -261,6 +275,10 @@ impl StateMap {
         key: &'static str,
         value: impl Into<StateValue>,
     ) -> Option<StateValue> {
+        if self.0.is_none() {
+            *self = Self::from_static_entries([(key, value.into())]);
+            return None;
+        }
         self.entries_mut().insert(Cow::Borrowed(key), value.into())
     }
 
