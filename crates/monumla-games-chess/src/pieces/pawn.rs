@@ -216,9 +216,10 @@ impl ChessPieceRule for Pawn {
         let Some(promote_to) = Self::promotion_type(input) else {
             return Ok(());
         };
-        let promoted = state.entity_mut(movement.actor)?;
-        promoted.entity_type = promote_to;
-        set_has_moved(promoted, true);
+        state.edit_entity(movement.actor, |promoted| {
+            promoted.entity_type = promote_to;
+            set_has_moved(promoted, true);
+        })?;
         Ok(())
     }
 }

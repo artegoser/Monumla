@@ -111,6 +111,51 @@ struct StateSnapshot {
     data: GameStateData,
     #[serde(skip)]
     digest: OnceLock<u128>,
+    #[serde(skip)]
+    entity_digest: OnceLock<u128>,
+}
+
+impl StateSnapshot {
+    fn entity_entry_digest(id: EntityId, entity: &EntityState) -> u128 {
+        crate::fingerprint(&(
+            id,
+            entity.id,
+            entity.entity_type,
+            entity.owner,
+            entity.controller,
+            entity.position,
+            entity.state.semantic_digest(),
+        ))
+    }
+
+    fn entity_digest(&self) -> u128 {
+        *self.entity_digest.get_or_init(|| {
+            self.data.entities.iter().fold(0, |digest, (&id, entity)| {
+                digest ^ Self::entity_entry_digest(id, entity)
+            })
+        })
+    }
+
+    fn update_entity<T>(
+        &mut self,
+        id: EntityId,
+        update: impl FnOnce(&mut GameStateData) -> T,
+    ) -> T {
+        let entry_digest = |data: &GameStateData| {
+            data.entities
+                .get(&id)
+                .map_or(0, |entity| Self::entity_entry_digest(id, entity))
+        };
+        let before = self
+            .entity_digest
+            .take()
+            .map(|digest| digest ^ entry_digest(&self.data));
+        let result = update(&mut self.data);
+        if let Some(before) = before {
+            self.entity_digest = OnceLock::from(before ^ entry_digest(&self.data));
+        }
+        result
+    }
 }
 impl PartialEq for StateSnapshot {
     fn eq(&self, other: &Self) -> bool {
@@ -130,8 +175,8 @@ impl Deref for GameState {
 }
 impl DerefMut for GameState {
     fn deref_mut(&mut self) -> &mut GameStateData {
-        let snapshot = Arc::make_mut(&mut self.0);
-        snapshot.digest.take();
+        let snapshot = self.snapshot_mut();
+        snapshot.entity_digest.take();
         &mut snapshot.data
     }
 }
@@ -145,10 +190,28 @@ impl GameState {
 
     /// Memoized content identity. Every mutable projection invalidates the cache.
     pub fn semantic_digest(&self) -> u128 {
-        *self
-            .0
-            .digest
-            .get_or_init(|| crate::fingerprint(&self.0.data))
+        *self.0.digest.get_or_init(|| {
+            let data = &self.0.data;
+            crate::fingerprint(&(
+                &data.board,
+                data.entities.len(),
+                self.0.entity_digest(),
+                &data.players,
+                &data.teams,
+                &data.turn,
+                data.ruleset_state.semantic_digest(),
+            ))
+        })
+    }
+
+    fn snapshot_mut(&mut self) -> &mut StateSnapshot {
+        let snapshot = Arc::make_mut(&mut self.0);
+        snapshot.digest.take();
+        snapshot
+    }
+
+    pub fn ruleset_state_mut(&mut self) -> &mut RulesetState {
+        &mut self.snapshot_mut().data.ruleset_state
     }
     pub fn new(width: u16, height: u16) -> Result<Self, CoreError> {
         Ok(Self::from_board(Board::new(width, height)?))
@@ -165,6 +228,7 @@ impl GameState {
                 ruleset_state: RulesetState::new(),
             },
             digest: OnceLock::new(),
+            entity_digest: OnceLock::new(),
         }))
     }
 
@@ -172,7 +236,7 @@ impl GameState {
         if self.teams.contains_key(&team.id) {
             return Err(CoreError::DuplicateTeam(team.id));
         }
-        self.teams.insert(team.id, team);
+        self.snapshot_mut().data.teams.insert(team.id, team);
         Ok(())
     }
 
@@ -185,7 +249,7 @@ impl GameState {
                 return Err(CoreError::TeamNotFound(team));
             }
         }
-        self.players.insert(player.id, player);
+        self.snapshot_mut().data.players.insert(player.id, player);
         Ok(())
     }
 
@@ -195,9 +259,11 @@ impl GameState {
         }
         self.ensure_player(entity.owner)?;
         self.ensure_player(entity.controller)?;
-        self.board.place(entity.position, entity.id)?;
-        self.entities.insert(entity.id, entity);
-        Ok(())
+        self.snapshot_mut().update_entity(entity.id, |data| {
+            data.board.place(entity.position, entity.id)?;
+            data.entities.insert(entity.id, entity);
+            Ok(())
+        })
     }
 
     pub fn entity_at(&self, position: Position) -> Result<Option<&EntityState>, CoreError> {
@@ -217,6 +283,20 @@ impl GameState {
             .ok_or(CoreError::EntityNotFound(id))
     }
 
+    /// Edits one entity and retains the cached identities of the remaining entries.
+    pub fn edit_entity<T>(
+        &mut self,
+        id: EntityId,
+        edit: impl FnOnce(&mut EntityState) -> T,
+    ) -> Result<T, CoreError> {
+        self.snapshot_mut().update_entity(id, |data| {
+            data.entities
+                .get_mut(&id)
+                .map(edit)
+                .ok_or(CoreError::EntityNotFound(id))
+        })
+    }
+
     pub fn move_entity(&mut self, id: EntityId, to: Position) -> Result<(), CoreError> {
         let from = self.entity(id)?.position;
         if from == to {
@@ -229,18 +309,25 @@ impl GameState {
             });
         }
 
-        self.board.clear(from, id)?;
-        self.board.place(to, id)?;
-        self.entity_mut(id)?.position = to;
-        Ok(())
+        self.snapshot_mut().update_entity(id, |data| {
+            data.board.clear(from, id)?;
+            data.board.place(to, id)?;
+            data.entities
+                .get_mut(&id)
+                .ok_or(CoreError::EntityNotFound(id))?
+                .position = to;
+            Ok(())
+        })
     }
 
     pub fn remove_entity(&mut self, id: EntityId) -> Result<EntityState, CoreError> {
         let position = self.entity(id)?.position;
-        self.board.clear(position, id)?;
-        self.entities
-            .remove(&id)
-            .ok_or(CoreError::EntityNotFound(id))
+        self.snapshot_mut().update_entity(id, |data| {
+            data.board.clear(position, id)?;
+            data.entities
+                .remove(&id)
+                .ok_or(CoreError::EntityNotFound(id))
+        })
     }
 
     /// Inspects the geometry of a move on a reusable working snapshot. The
@@ -257,6 +344,7 @@ impl GameState {
         E: From<CoreError>,
     {
         let from = self.entity(id)?.position;
+        self.snapshot_mut().entity_digest.take();
         let removed = removed
             .map(|entity| self.remove_entity(entity))
             .transpose()?;
@@ -276,8 +364,7 @@ impl GameState {
 
     pub fn set_owner(&mut self, entity: EntityId, owner: PlayerId) -> Result<(), CoreError> {
         self.ensure_player(owner)?;
-        self.entity_mut(entity)?.owner = owner;
-        Ok(())
+        self.edit_entity(entity, |state| state.owner = owner)
     }
 
     pub fn set_controller(
@@ -286,8 +373,7 @@ impl GameState {
         controller: PlayerId,
     ) -> Result<(), CoreError> {
         self.ensure_player(controller)?;
-        self.entity_mut(entity)?.controller = controller;
-        Ok(())
+        self.edit_entity(entity, |state| state.controller = controller)
     }
 
     pub fn set_active_players(&mut self, players: Vec<PlayerId>) -> Result<(), CoreError> {
@@ -298,7 +384,7 @@ impl GameState {
                 return Err(CoreError::DuplicateActivePlayer(*player));
             }
         }
-        self.turn.active_players = players;
+        self.snapshot_mut().data.turn.active_players = players;
         Ok(())
     }
 
@@ -507,5 +593,67 @@ mod snapshot_tests {
             digest,
             "direct public-field mutation must invalidate identity"
         );
+    }
+
+    #[test]
+    fn entity_digest_matches_a_cold_snapshot_after_each_edit() {
+        fn assert_cold_digest(state: &GameState) {
+            let cold = GameState(Arc::new(StateSnapshot {
+                data: GameStateData::clone(state),
+                digest: OnceLock::new(),
+                entity_digest: OnceLock::new(),
+            }));
+            assert_eq!(state.semantic_digest(), cold.semantic_digest());
+        }
+
+        let mut state = GameState::new(4, 4).unwrap();
+        let player = PlayerId::new(1);
+        let actor = EntityId::new(1);
+        let victim = EntityId::new(2);
+        let destination = Position::new(1, 0);
+        state.add_player(PlayerState::new(player)).unwrap();
+        state
+            .add_entity(EntityState::new(
+                actor,
+                EntityTypeId::new(1),
+                player,
+                Position::new(0, 0),
+            ))
+            .unwrap();
+        let original = state.clone();
+        let original_digest = original.semantic_digest();
+        state
+            .add_entity(EntityState::new(
+                victim,
+                EntityTypeId::new(1),
+                player,
+                destination,
+            ))
+            .unwrap();
+        assert_cold_digest(&state);
+        state
+            .inspect_move(actor, destination, Some(victim), |probe| {
+                assert_cold_digest(probe);
+                Ok::<_, CoreError>(())
+            })
+            .unwrap();
+        assert_cold_digest(&state);
+        state.remove_entity(victim).unwrap();
+        assert_cold_digest(&state);
+        state.move_entity(actor, destination).unwrap();
+        assert_cold_digest(&state);
+        state
+            .edit_entity(actor, |entity| {
+                entity.entity_type = EntityTypeId::new(2);
+                entity.state.insert("promoted", true);
+            })
+            .unwrap();
+        assert_cold_digest(&state);
+        state.ruleset_state_mut().insert("phase", "next");
+        state.set_active_players(vec![player]).unwrap();
+        assert_cold_digest(&state);
+        state.entity_mut(actor).unwrap().state.insert("raw", true);
+        assert_cold_digest(&state);
+        assert_eq!(original.semantic_digest(), original_digest);
     }
 }

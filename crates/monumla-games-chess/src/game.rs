@@ -1,7 +1,8 @@
 use crate::{
-    piece::set_has_moved, pieces::king::castling_moves, Bishop, ChessError, ChessMoveKind,
-    ChessPieceContext, ChessPieceRule, ChessSide, King, Knight, Pawn, PseudoMove, Queen, Rook,
-    BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK,
+    piece::{has_moved, set_has_moved},
+    pieces::king::castling_moves,
+    Bishop, ChessError, ChessMoveKind, ChessPieceContext, ChessPieceRule, ChessSide, King, Knight,
+    Pawn, PseudoMove, Queen, Rook, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK,
 };
 use monumla_core::{
     Choice, ChoiceInput, ChoiceSpec, EntityId, EntityPresentation, EntityState, EntityTypeId,
@@ -595,12 +596,12 @@ impl ChessRules {
             ChessMoveKind::Castle { rook, rook_to } => {
                 state.move_entity(movement.actor, movement.to)?;
                 state.move_entity(rook, rook_to)?;
-                set_has_moved(state.entity_mut(rook)?, true);
+                state.edit_entity(rook, |entity| set_has_moved(entity, true))?;
             }
         }
 
-        if actor_type == KING || actor_type == ROOK {
-            set_has_moved(state.entity_mut(movement.actor)?, true);
+        if (actor_type == KING || actor_type == ROOK) && !has_moved(state.entity(movement.actor)?) {
+            state.edit_entity(movement.actor, |entity| set_has_moved(entity, true))?;
         }
         Ok(())
     }
