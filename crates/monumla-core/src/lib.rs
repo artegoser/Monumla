@@ -3,6 +3,7 @@
 
 mod action;
 mod board;
+mod entity_store;
 mod error;
 mod evaluation;
 mod fingerprint;
@@ -19,6 +20,7 @@ mod value;
 
 pub use action::{EntityActionPath, TurnInput};
 pub use board::{Board, Position};
+pub use entity_store::{EntityIter, EntityStore};
 pub use error::CoreError;
 pub use evaluation::PositionScoreRule;
 pub use fingerprint::fingerprint;
@@ -40,8 +42,8 @@ pub use rules::{
 };
 pub use shared_map::SharedMap;
 pub use state::{
-    EntityData, EntityState, EntityStore, GameState, PlayerData, PlayerState, PlayerStore,
-    RulesetState, TeamData, TeamState, TeamStore, TurnData, TurnState,
+    EntityData, EntityState, GameState, PlayerData, PlayerState, PlayerStore, RulesetState,
+    TeamData, TeamState, TeamStore, TurnData, TurnState,
 };
 pub use transaction::{PresentationCue, StateChange, StateDelta, Transaction, TransactionOutcome};
 pub use value::{StateMap, StateValue};

@@ -1,9 +1,10 @@
 use crate::{
-    Board, CoreError, EntityId, EntityTypeId, PlayerId, Position, SharedMap, StateMap, TeamId,
+    Board, CoreError, EntityId, EntityStore, EntityTypeId, PlayerId, Position, SharedMap, StateMap,
+    TeamId,
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     ops::{Deref, DerefMut},
     sync::{Arc, OnceLock, Weak},
 };
@@ -13,7 +14,6 @@ pub type PlayerData = StateMap;
 pub type TeamData = StateMap;
 pub type RulesetState = StateMap;
 pub type TurnData = StateMap;
-pub type EntityStore = BTreeMap<EntityId, EntityState>;
 pub type PlayerStore = SharedMap<PlayerId, PlayerState>;
 pub type TeamStore = SharedMap<TeamId, TeamState>;
 
