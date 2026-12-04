@@ -61,7 +61,11 @@ impl Pawn {
         context: ChessPieceContext<'_>,
         movement: &PseudoMove,
     ) -> Result<bool, ChessError> {
-        Ok(movement.to.y == context.side()?.opponent().home_rank())
+        Ok(Self::is_promotion_destination(context.side()?, movement.to))
+    }
+
+    pub(crate) fn is_promotion_destination(side: ChessSide, to: Position) -> bool {
+        to.y == side.opponent().home_rank()
     }
 }
 

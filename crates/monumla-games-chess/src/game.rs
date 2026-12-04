@@ -1,6 +1,6 @@
 use crate::{
     attack_masks::{bit_at, AttackMasks},
-    piece::{has_moved, set_has_moved, set_moved_metadata},
+    piece::{has_moved, is_standard_piece, set_has_moved, set_moved_metadata},
     pieces::king::castling_moves,
     Bishop, ChessError, ChessMoveKind, ChessPieceContext, ChessPieceRule, ChessSide, King, Knight,
     Pawn, PseudoMove, Queen, Rook, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK,
@@ -248,6 +248,17 @@ impl ChessRules {
         let context = ChessPieceContext::with_history(state, history, movement.actor)?;
         self.piece_rule(context.entity().entity_type)?
             .move_choices(context, &movement)
+    }
+
+    pub(crate) fn needs_piece_input_check(
+        &self,
+        piece: EntityTypeId,
+        side: ChessSide,
+        to: Position,
+    ) -> bool {
+        !self.has_standard_pieces()
+            || !is_standard_piece(piece)
+            || (piece == PAWN && Pawn::is_promotion_destination(side, to))
     }
 
     pub fn move_choices(
@@ -661,30 +672,37 @@ impl ChessRules {
             ChessSide::from_player(actor.owner).ok_or(ChessError::UnknownSide(actor.owner))?;
         let actor_type = actor.entity_type;
         let is_capture = movement.capture.is_some();
-        let piece_context =
-            ChessPieceContext::with_history(&turn.working, history, movement.actor)?;
-        let piece_rule = self.piece_rule(actor_type)?;
-        let local_choices = piece_rule.move_choices(piece_context, &movement)?;
-        let had_local_choices = !local_choices.is_empty();
-        let allowed_inputs = self.game_rules.transform_choices(
-            RuleContext::from_turn(turn, history),
-            actor.controller,
-            &StateMap::new(),
-            local_choices,
-        )?;
-        if had_local_choices && allowed_inputs.is_empty() {
-            return Err(ChessError::MoveInputRejected(movement.actor));
-        }
-        piece_rule.validate_move_input(piece_context, &movement, input)?;
-        if let Some(input) = input {
-            if !allowed_inputs
-                .iter()
-                .map(ChoiceInput::from)
-                .any(|candidate| candidate == *input)
-            {
+        let piece_rule = if input.is_some()
+            || !self.game_rules.is_empty()
+            || self.needs_piece_input_check(actor_type, side, movement.to)
+        {
+            let piece_context =
+                ChessPieceContext::with_history(&turn.working, history, movement.actor)?;
+            let piece_rule = self.piece_rule(actor_type)?;
+            let local_choices = piece_rule.move_choices(piece_context, &movement)?;
+            let had_local_choices = !local_choices.is_empty();
+            let allowed_inputs = self.game_rules.transform_choices(
+                RuleContext::from_turn(turn, history),
+                actor.controller,
+                &StateMap::new(),
+                local_choices,
+            )?;
+            if had_local_choices && allowed_inputs.is_empty() {
                 return Err(ChessError::MoveInputRejected(movement.actor));
             }
-        }
+            piece_rule.validate_move_input(piece_context, &movement, input)?;
+            if let Some(input) = input {
+                if !allowed_inputs
+                    .iter()
+                    .any(|choice| choice.kind == input.kind && choice.data == input.data)
+                {
+                    return Err(ChessError::MoveInputRejected(movement.actor));
+                }
+            }
+            Some(piece_rule)
+        } else {
+            None
+        };
 
         let mut action_data = StateMap::new();
         action_data.insert_static("actor", u64::from(movement.actor.get()));
@@ -703,7 +721,9 @@ impl ChessRules {
             {
                 let state = transaction.raw_state_mut();
                 self.apply_move_unchecked(state, &movement)?;
-                piece_rule.apply_move_input(state, &movement, input)?;
+                if let Some(piece_rule) = piece_rule {
+                    piece_rule.apply_move_input(state, &movement, input)?;
+                }
                 self.update_halfmove_clock_for_move(state, actor_type, is_capture);
                 if side == ChessSide::Black {
                     let next_fullmove = self.fullmove_number(state).saturating_add(1);

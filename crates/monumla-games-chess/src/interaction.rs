@@ -1,4 +1,4 @@
-use crate::{ChessError, ChessRules, ChessSide, PseudoMove, PAWN};
+use crate::{piece::is_standard_piece, ChessError, ChessRules, ChessSide, Pawn, PseudoMove, PAWN};
 use monumla_core::{
     Choice, ChoiceInput, ChoiceKind, ChoiceSpec, ChoiceSummary, EntityId, EntityState,
     EntityTypeId, History, InteractionError, InteractionFlow, InteractionRules, RuleContext,
@@ -63,7 +63,7 @@ impl ChessInteractionRules {
     }
 
     fn set_selected(draft: &mut StateMap, entity: EntityId) {
-        draft.insert(SELECTED_ENTITY, u64::from(entity.get()));
+        draft.insert_static(SELECTED_ENTITY, u64::from(entity.get()));
         draft.remove(PENDING_X);
         draft.remove(PENDING_Y);
     }
@@ -75,8 +75,8 @@ impl ChessInteractionRules {
     }
 
     fn set_pending_target(draft: &mut StateMap, target: monumla_core::Position) {
-        draft.insert(PENDING_X, u64::from(target.x));
-        draft.insert(PENDING_Y, u64::from(target.y));
+        draft.insert_static(PENDING_X, u64::from(target.x));
+        draft.insert_static(PENDING_Y, u64::from(target.y));
     }
 
     fn clear_selection(draft: &mut StateMap) {
@@ -235,11 +235,17 @@ impl ChessInteractionRules {
                 if tactical_only && !is_tactical(entity.entity_type, side, &movement) {
                     continue;
                 }
-                let local_continuations = self
-                    .rules
-                    .piece_move_choices(&turn.working, self.history.as_ref(), movement)
-                    .map_err(Self::rule_error)?;
-                if !local_continuations.is_empty()
+                let needs_check = entity.owner != side.player()
+                    || self
+                        .rules
+                        .needs_piece_input_check(entity.entity_type, side, movement.to);
+                let has_continuation = needs_check
+                    && !self
+                        .rules
+                        .piece_move_choices(&turn.working, self.history.as_ref(), movement)
+                        .map_err(Self::rule_error)?
+                        .is_empty();
+                if has_continuation
                     && self
                         .rules
                         .move_choices(&turn.working, self.history.as_ref(), movement, draft)
@@ -261,10 +267,10 @@ impl ChessInteractionRules {
 
                 let mut choice = ChoiceSpec::position(movement.to);
                 if self.rules.game_rule_count() == 0
-                    && local_continuations.is_empty()
+                    && !has_continuation
                     && entity.owner == entity.controller
                     && entity.controller == turn.actor
-                    && standard_piece(entity.entity_type)
+                    && is_standard_piece(entity.entity_type)
                     && !matches!(movement.kind, crate::ChessMoveKind::Castle { .. })
                 {
                     choice = choice.with_direct_move(entity.id, movement.capture);
@@ -347,7 +353,7 @@ impl InteractionRules for ChessInteractionRules {
             .values()
             .filter(|entity| entity.controller == side.player())
         {
-            if entity.owner != entity.controller || !standard_piece(entity.entity_type) {
+            if entity.owner != entity.controller || !is_standard_piece(entity.entity_type) {
                 return Ok(None);
             }
             if let Some(quick) = self.move_summary(entity) {
@@ -523,7 +529,8 @@ impl InteractionRules for ChessInteractionRules {
 }
 
 pub(crate) fn is_tactical(kind: EntityTypeId, side: ChessSide, movement: &PseudoMove) -> bool {
-    movement.capture.is_some() || (kind == PAWN && movement.to.y == side.opponent().home_rank())
+    movement.capture.is_some()
+        || (kind == PAWN && Pawn::is_promotion_destination(side, movement.to))
 }
 
 fn movement_data(actor: EntityId, movement: &PseudoMove) -> StateMap {
@@ -541,11 +548,4 @@ fn movement_data(actor: EntityId, movement: &PseudoMove) -> StateMap {
         },
     );
     data
-}
-
-fn standard_piece(piece: monumla_core::EntityTypeId) -> bool {
-    matches!(
-        piece,
-        crate::PAWN | crate::KNIGHT | crate::BISHOP | crate::ROOK | crate::QUEEN | crate::KING
-    )
 }

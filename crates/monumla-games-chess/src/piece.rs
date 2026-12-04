@@ -12,6 +12,10 @@ pub const ROOK: EntityTypeId = EntityTypeId::new(4);
 pub const QUEEN: EntityTypeId = EntityTypeId::new(5);
 pub const KING: EntityTypeId = EntityTypeId::new(6);
 
+pub(crate) fn is_standard_piece(piece: EntityTypeId) -> bool {
+    matches!(piece, PAWN | KNIGHT | BISHOP | ROOK | QUEEN | KING)
+}
+
 pub(crate) const HAS_MOVED_STATE: &str = "has_moved";
 
 pub(crate) const fn tracks_has_moved(entity_type: EntityTypeId) -> bool {

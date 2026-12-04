@@ -156,7 +156,7 @@ impl ChessRules {
     pub fn set_halfmove_clock(&self, state: &mut GameState, value: u16) {
         state
             .ruleset_state_mut()
-            .insert(HALF_MOVE_CLOCK, u64::from(value));
+            .insert_static(HALF_MOVE_CLOCK, u64::from(value));
     }
 
     pub fn fullmove_number(&self, state: &GameState) -> u32 {
@@ -172,7 +172,7 @@ impl ChessRules {
     pub fn set_fullmove_number(&self, state: &mut GameState, value: u32) {
         state
             .ruleset_state_mut()
-            .insert(FULL_MOVE_NUMBER, u64::from(value.max(1)));
+            .insert_static(FULL_MOVE_NUMBER, u64::from(value.max(1)));
     }
 
     pub fn status(&self, state: &GameState, history: &History) -> Result<ChessStatus, ChessError> {
