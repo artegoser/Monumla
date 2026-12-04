@@ -1,7 +1,7 @@
 //! Shared in-process identities without walking the value twice.
 use std::{
     collections::hash_map::DefaultHasher,
-    hash::{Hash, Hasher},
+    hash::{BuildHasher, Hash, Hasher},
 };
 
 struct FingerprintHasher {
@@ -34,6 +34,16 @@ pub fn fingerprint(value: &impl Hash) -> u128 {
     0x9e37_79b9_7f4a_7c15_u64.hash(&mut hasher.high);
     value.hash(&mut hasher);
     u128::from(hasher.low.finish()) | (u128::from(hasher.high.finish()) << 64)
+}
+
+/// Identity for speculative states and history in the current process.
+/// The public fingerprint encoding is independent of this implementation.
+pub(crate) fn semantic_fingerprint(value: &impl Hash) -> u128 {
+    use foldhash::quality::FixedState;
+
+    const LOW: FixedState = FixedState::with_seed(0x9e37_79b9_7f4a_7c15);
+    const HIGH: FixedState = FixedState::with_seed(0xc2b2_ae3d_27d4_eb4f);
+    u128::from(LOW.hash_one(value)) | (u128::from(HIGH.hash_one(value)) << 64)
 }
 
 #[cfg(test)]

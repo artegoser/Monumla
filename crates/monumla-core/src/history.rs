@@ -227,7 +227,7 @@ fn append_digest(prefix: u128, turn: &TurnRecord) -> u128 {
             }
         }
     }
-    crate::fingerprint(&(prefix, Identity(turn)))
+    crate::fingerprint::semantic_fingerprint(&(prefix, Identity(turn)))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -362,7 +362,7 @@ impl GameTimeline {
     /// Content identity with shared state digests; all committed history remains significant.
     pub fn semantic_digest(&self) -> u128 {
         *self.digest.get_or_init(|| {
-            crate::fingerprint(&(
+            crate::fingerprint::semantic_fingerprint(&(
                 self.current.semantic_digest(),
                 self.history.len(),
                 self.history.digest(),

@@ -107,11 +107,16 @@ impl Board {
                     digest ^ entity.map_or(0, |entity| Self::cell_digest(index, entity))
                 })
         });
-        crate::fingerprint(&(self.width, self.height, self.cells.len(), placement))
+        crate::fingerprint::semantic_fingerprint(&(
+            self.width,
+            self.height,
+            self.cells.len(),
+            placement,
+        ))
     }
 
     fn cell_digest(index: usize, entity: EntityId) -> u128 {
-        crate::fingerprint(&(index, entity))
+        crate::fingerprint::semantic_fingerprint(&(index, entity))
     }
 
     pub(crate) fn clear_cached_digest(&mut self) {

@@ -117,7 +117,7 @@ struct StateSnapshot {
 
 impl StateSnapshot {
     fn entity_entry_digest(id: EntityId, entity: &EntityState) -> u128 {
-        crate::fingerprint(&(
+        crate::fingerprint::semantic_fingerprint(&(
             id,
             entity.id,
             entity.entity_type,
@@ -192,7 +192,7 @@ impl GameState {
     pub fn semantic_digest(&self) -> u128 {
         *self.0.digest.get_or_init(|| {
             let data = &self.0.data;
-            crate::fingerprint(&(
+            crate::fingerprint::semantic_fingerprint(&(
                 data.board.semantic_digest(),
                 data.entities.len(),
                 self.0.entity_digest(),
