@@ -183,8 +183,7 @@ impl InteractionRules for ChessInteractionRules {
             return Ok(None);
         }
         let side = self.side_to_move(turn)?;
-        let empty_history = History::default();
-        let history = self.history.as_ref().unwrap_or(&empty_history);
+        let history = self.history.as_ref().unwrap_or(History::empty());
         let status = self.status(turn, history)?;
         let mut summary = ChoiceSummary {
             count: 0,
@@ -225,8 +224,7 @@ impl InteractionRules for ChessInteractionRules {
     }
 
     fn requires_response(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
-        let empty_history = History::default();
-        let status = self.status(turn, self.history.as_ref().unwrap_or(&empty_history))?;
+        let status = self.status(turn, self.history.as_ref().unwrap_or(History::empty()))?;
         Ok(status.in_check && status.outcome.is_none())
     }
 
@@ -236,8 +234,7 @@ impl InteractionRules for ChessInteractionRules {
         draft: &StateMap,
     ) -> Result<Vec<ChoiceSpec>, InteractionError> {
         let side = self.side_to_move(turn)?;
-        let empty_history = History::default();
-        let history = self.history.as_ref().unwrap_or(&empty_history);
+        let history = self.history.as_ref().unwrap_or(History::empty());
         let status = self.status(turn, history)?;
         if status.outcome.is_some() {
             return Ok(Vec::new());
@@ -350,10 +347,9 @@ impl InteractionRules for ChessInteractionRules {
             return Ok(flow);
         }
 
-        let empty_history = History::default();
         if crate::interaction_draw::apply(
             &self.rules,
-            self.history.as_ref().unwrap_or(&empty_history),
+            self.history.as_ref().unwrap_or(History::empty()),
             turn,
             choice,
         )

@@ -145,7 +145,7 @@ fn add_piece(
 pub struct ChessRules {
     pieces: Arc<BTreeMap<EntityTypeId, Arc<dyn ChessPieceRule>>>,
     game_rules: GameRuleSet,
-    pub(crate) repetition: Arc<crate::outcome::RepetitionMemo>,
+    pub(crate) position_memo: Arc<crate::outcome::PositionMemo>,
 }
 
 #[derive(Clone, Copy)]
@@ -160,7 +160,7 @@ impl ChessRules {
         let mut rules = Self {
             pieces: Arc::default(),
             game_rules: GameRuleSet::new(),
-            repetition: Arc::default(),
+            position_memo: Arc::default(),
         };
         rules.register(Pawn).expect("pawn type is unique");
         rules.register(Knight).expect("knight type is unique");
@@ -180,11 +180,15 @@ impl ChessRules {
         R: GameRule + 'static,
     {
         self.game_rules.register(rule);
-        self.repetition = Arc::default();
+        self.position_memo = Arc::default();
     }
 
     pub fn game_rule_count(&self) -> usize {
         self.game_rules.len()
+    }
+
+    pub(crate) fn has_standard_pieces(&self) -> bool {
+        self.pieces.len() == 6
     }
 
     pub fn register<R>(&mut self, rule: R) -> Result<(), ChessError>
@@ -196,7 +200,7 @@ impl ChessRules {
             return Err(ChessError::DuplicatePieceRule(entity_type));
         }
         Arc::make_mut(&mut self.pieces).insert(entity_type, Arc::new(rule));
-        self.repetition = Arc::default();
+        self.position_memo = Arc::default();
         Ok(())
     }
 
@@ -400,7 +404,7 @@ impl ChessRules {
         let side =
             ChessSide::from_player(actor.owner).ok_or(ChessError::UnknownSide(actor.owner))?;
         let moves = self.pseudo_moves_with_history(state, history, entity)?;
-        let standard = self.pieces.len() == 6;
+        let standard = self.has_standard_pieces();
         let (fixed_king, normal_moves_safe) =
             if standard && actor.entity_type != KING && !moves.is_empty() {
                 let cached = safety.filter(|assessment| assessment.side == side);
@@ -541,9 +545,8 @@ impl ChessRules {
         movement: PseudoMove,
         input: Option<&ChoiceInput>,
     ) -> Result<(), ChessError> {
-        let empty_history = History::default();
         if self
-            .status(&turn.working, history.unwrap_or(&empty_history))?
+            .status(&turn.working, history.unwrap_or(History::empty()))?
             .outcome
             .is_some()
         {

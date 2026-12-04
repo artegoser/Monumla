@@ -1,4 +1,5 @@
 use crate::{
+    game::KingSafety,
     piece::has_moved,
     pieces::pawn::{en_passant_moves_from_previous, en_passant_rank},
     ChessError, ChessPieceContext, ChessRules, ChessSide, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK,
@@ -8,7 +9,7 @@ use monumla_core::{
     RuleError, StateValue, TurnMemo, TurnRecord,
 };
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 const HALF_MOVE_CLOCK: &str = "chess.halfmove_clock";
 pub(crate) const FULL_MOVE_NUMBER: &str = "chess.fullmove_number";
@@ -52,8 +53,7 @@ impl ChessOutcomeRule {
 
 impl OutcomeRule for ChessOutcomeRule {
     fn evaluate(&self, context: RuleContext<'_>) -> Result<Option<GameOutcome>, RuleError> {
-        let empty_history = History::default();
-        let history = context.history().unwrap_or(&empty_history);
+        let history = context.history().unwrap_or(History::empty());
         let status = self
             .rules
             .status(context.state(), history)
@@ -114,9 +114,17 @@ pub struct PositionKey {
 }
 
 #[derive(Default)]
-pub(crate) struct RepetitionMemo {
+pub(crate) struct PositionMemo {
     initial: TurnMemo<PositionKey>,
     recorded: TurnMemo<PositionKey>,
+    status: Mutex<Option<CachedStatus>>,
+}
+
+struct CachedStatus {
+    state: GameState,
+    history: History,
+    status: ChessStatus,
+    safety: Option<KingSafety>,
 }
 
 impl ChessRules {
@@ -166,7 +174,32 @@ impl ChessRules {
         &self,
         state: &GameState,
         history: &History,
-        safety: &mut Option<crate::game::KingSafety>,
+        safety: &mut Option<KingSafety>,
+    ) -> Result<ChessStatus, ChessError> {
+        if !self.has_standard_pieces() || self.game_rule_count() != 0 {
+            return self.calculate_status(state, history, safety);
+        }
+        if let Some(cached) = self.position_memo.status.lock().unwrap().as_ref() {
+            if cached.state.shares_snapshot(state) && cached.history.shares_records(history) {
+                *safety = cached.safety;
+                return Ok(cached.status.clone());
+            }
+        }
+        let status = self.calculate_status(state, history, safety)?;
+        *self.position_memo.status.lock().unwrap() = Some(CachedStatus {
+            state: state.clone(),
+            history: history.clone(),
+            status: status.clone(),
+            safety: *safety,
+        });
+        Ok(status)
+    }
+
+    fn calculate_status(
+        &self,
+        state: &GameState,
+        history: &History,
+        safety: &mut Option<KingSafety>,
     ) -> Result<ChessStatus, ChessError> {
         let side = self.side_to_move(state)?;
         let assessment = self.king_safety(state, side)?;
@@ -464,13 +497,13 @@ impl ChessRules {
     }
 
     fn initial_key(&self, turn: &Arc<TurnRecord>) -> Result<Arc<PositionKey>, ChessError> {
-        self.repetition
+        self.position_memo
             .initial
             .get_or_compute(turn, |turn| self.position_key_after(&turn.before, None))
     }
 
     fn recorded_key(&self, turn: &Arc<TurnRecord>) -> Result<Arc<PositionKey>, ChessError> {
-        self.repetition.recorded.get_or_compute(turn, |turn| {
+        self.position_memo.recorded.get_or_compute(turn, |turn| {
             self.position_key_after(&turn.after, Some(turn))
         })
     }

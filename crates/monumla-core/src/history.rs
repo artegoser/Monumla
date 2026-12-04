@@ -96,7 +96,7 @@ impl<T> TurnMemo<T> {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct History {
-    turns: Vec<Arc<TurnRecord>>,
+    turns: Arc<Vec<Arc<TurnRecord>>>,
     #[serde(skip)]
     digest: OnceLock<u128>,
     #[serde(skip)]
@@ -110,6 +110,16 @@ impl PartialEq for History {
 }
 
 impl History {
+    pub fn empty() -> &'static Self {
+        static EMPTY: OnceLock<History> = OnceLock::new();
+        EMPTY.get_or_init(Self::default)
+    }
+
+    /// True when both histories share the same immutable log.
+    pub fn shares_records(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.turns, &other.turns) || (self.is_empty() && other.is_empty())
+    }
+
     pub fn turns(&self) -> &[Arc<TurnRecord>] {
         &self.turns
     }
@@ -180,12 +190,15 @@ impl History {
             // sampling). Hash its new records only when identity is requested.
             self.digest_prefix = Some((self.turns.len(), prefix));
         }
-        self.turns.push(turn.into());
+        Arc::make_mut(&mut self.turns).push(turn.into());
     }
 
     fn pop(&mut self) -> Option<Arc<TurnRecord>> {
         self.digest.take();
-        let turn = self.turns.pop()?;
+        if self.turns.is_empty() {
+            return None;
+        }
+        let turn = Arc::make_mut(&mut self.turns).pop()?;
         if self
             .digest_prefix
             .is_some_and(|(len, _)| len > self.turns.len())
@@ -515,6 +528,7 @@ mod digest_tests {
         state.set_active_players(vec![player]).unwrap();
         let mut original = GameTimeline::new(state).unwrap();
         let mut branch = original.clone();
+        assert!(original.history().shares_records(branch.history()));
         let before = original.semantic_digest();
         assert_eq!(
             original, branch,
@@ -524,6 +538,7 @@ mod digest_tests {
         turn.apply_step(RecordedAction::new("branch"), |_| Ok(()))
             .unwrap();
         branch.commit_turn(turn).unwrap();
+        assert!(!original.history().shares_records(branch.history()));
         let branched = branch.semantic_digest();
         assert_ne!(branched, before);
         assert_eq!(original.semantic_digest(), before);
