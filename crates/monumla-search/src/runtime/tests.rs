@@ -102,6 +102,32 @@ fn game() -> (RuntimeDomain, GameTimeline) {
     )
 }
 #[test]
+fn action_context_stays_cached_while_search_has_siblings() {
+    let (domain, position) = game();
+    let prepared = Rc::downgrade(&domain.prepared(&position).unwrap());
+    let guard = domain.retain_action_context(&position).unwrap();
+    let prepare_other = |value| {
+        let mut state = position.current().clone();
+        state
+            .ruleset_state_mut()
+            .insert_static("fixture_state", value);
+        domain.prepared(&GameTimeline::new(state).unwrap()).unwrap();
+    };
+    for value in 0..96_u64 {
+        prepare_other(value);
+    }
+    assert!(Rc::ptr_eq(
+        &prepared.upgrade().unwrap(),
+        &domain.prepared(&position).unwrap()
+    ));
+    drop(guard);
+    for value in 96..192_u64 {
+        prepare_other(value);
+    }
+    assert!(prepared.upgrade().is_none());
+}
+
+#[test]
 fn searches_new_rules_without_any_game_search_code_and_resolves_drafts() {
     let (domain, position) = game();
     let before = position.clone();

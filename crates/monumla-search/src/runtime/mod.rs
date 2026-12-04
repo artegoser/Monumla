@@ -11,6 +11,7 @@ use monumla_core::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    any::Any,
     cell::{Cell, OnceCell, RefCell},
     collections::{BTreeMap, HashMap, HashSet},
     hash::BuildHasher,
@@ -172,8 +173,8 @@ impl RuntimeDomain {
             control_score: Cell::new(None),
         });
         let mut interactions = self.interactions.borrow_mut();
-        if interactions.len() >= 16 {
-            interactions.clear();
+        if interactions.len() >= 32 {
+            interactions.retain(|_, interaction| Rc::strong_count(interaction) > 1);
         }
         interactions.insert(key, interaction.clone());
         Ok(interaction)
@@ -351,6 +352,13 @@ impl SearchDomain for RuntimeDomain {
             Ok(true)
         })?;
         self.cache_actions(position, key, results)
+    }
+
+    fn retain_action_context(&self, position: &GameTimeline) -> Option<Rc<dyn Any>> {
+        self.interactions
+            .borrow()
+            .get(&position.semantic_digest())
+            .map(|interaction| Rc::clone(interaction) as Rc<dyn Any>)
     }
 
     fn play(

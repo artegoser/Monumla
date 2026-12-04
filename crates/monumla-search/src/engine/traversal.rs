@@ -220,6 +220,11 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
             )
         };
         let forced = actions.len() == 1;
+        let mut action_context = if forced {
+            None
+        } else {
+            self.domain.retain_action_context(position)
+        };
         if ply == 0
             && self.excluded_root.is_empty()
             && self.options.decision_policy == DecisionPolicy::BestAvailable
@@ -238,6 +243,9 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
                 self.root_started(depth, root_total, index, action);
             }
             let child = self.domain.play(position, action)?;
+            if !forced && action_context.is_none() {
+                action_context = self.domain.retain_action_context(position);
+            }
             let follow = if preferred.first() == Some(action) {
                 &preferred[1..]
             } else {

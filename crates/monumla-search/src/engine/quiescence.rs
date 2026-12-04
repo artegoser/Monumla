@@ -162,9 +162,18 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
             return Err(Abort::Error(SearchError::NoActions));
         }
         self.order(position, &mut tactical.actions, None, None, ply);
+        let siblings = tactical.actions.len() > 1;
+        let mut action_context = if siblings {
+            self.domain.retain_action_context(position)
+        } else {
+            None
+        };
         let mut all_proven = !tactical.stand_pat;
         for action in tactical.actions {
             let child = self.domain.play(position, &action)?;
+            if siblings && action_context.is_none() {
+                action_context = self.domain.retain_action_context(position);
+            }
             let line = self.quiet(&child, depth - 1, ply + 1, alpha, beta)?;
             all_proven &= line.proven;
             let improves = best.as_ref().map_or(true, |best| match role {

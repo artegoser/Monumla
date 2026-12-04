@@ -1,5 +1,7 @@
 //! Public game-independent contracts, limits and reports.
 
+use std::{any::Any, rc::Rc};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NodeRole {
     Maximize,
@@ -37,6 +39,11 @@ pub trait SearchDomain {
         perspective: Self::Perspective,
     ) -> Result<NodeRole, Self::Error>;
     fn actions(&self, position: &Self::Position) -> Result<Vec<Self::Action>, Self::Error>;
+    /// Keeps any prepared action context alive while search explores siblings.
+    fn retain_action_context(&self, _position: &Self::Position) -> Option<Rc<dyn Any>> {
+        None
+    }
+
     /// A legal witness for a time-limited decision, without requiring the full
     /// action list. It carries no evaluation or claim of optimality.
     fn first_action(&self, position: &Self::Position) -> Result<Option<Self::Action>, Self::Error> {
