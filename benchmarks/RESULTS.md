@@ -323,19 +323,22 @@ ThinLTO in the candidate. Each binary warmed up for at least five runs and
 1,000 ms of search before nine alternating measured repetitions. Native ran
 on CPU 5 and WASM on CPU 4 of the same Ryzen 7 5800X.
 
-The three depth-three chess cases finished **22.30–25.48× faster in native**
+The three depth-three chess cases finished **22.67–24.76× faster in native**
 and **16.67–19.12× faster in WASM**. Scores, lines, and completed and
 selective depths matched. Node counts changed, as they did in the international
 checkers and solved tic-tac-toe cases. The other ten cases in each runtime
-preserved work and answers. All ten native cases and nine WASM cases had
-non-overlapping gains, including the three Go cases and all three Battleship
-cases in each runtime. WASM 5×5 tic-tac-toe had overlapping timing ranges.
+preserved work and answers. Eight native cases and nine WASM cases had
+non-overlapping gains, including all three Battleship cases in each runtime.
+Native empty 19×19 Go, native 3×3 tic-tac-toe, and WASM 5×5 tic-tac-toe
+had overlapping timing ranges.
 
 [The fixed-work history](performance-history.png) and [its journal](performance.json)
-include these 19 observations and ten backfilled gains from the December
+include these 17 observations and ten backfilled gains from the December
 Battleship and chess rule changes above. Each comparison has its own measured
-baseline. Raw reports and the frozen candidate are under
-`target/monumla-bench/chess-publish-dec/`.
+baseline. Raw reports and frozen binaries are under
+`target/monumla-bench/chess-publish-dec/`. The native rerun is under
+`verified/`. Its worker matched a clean-source rebuild byte for byte, and
+all 15 snapshots matched the snapshots timed in WASM.
 
 At completed depth seven, the capture barrier in `90e5358` reduced central
 knights from 333,493 to 300,775 nodes and the rook ending from 38,194 to
@@ -344,8 +347,8 @@ Median time fell from 2,177 to 1,975 ms and from 168 to 138 ms, respectively.
 
 [The Stockfish throughput chart](chess-throughput.png) and [checkpoint data](chess-throughput.json)
 track eleven shared-engine revisions. At `90e5358`, the initial position
-reached **205,852 NPS** and the rook ending reached **202,345 NPS**. Monumla
-measured **11.56–24.41%** of Stockfish 19 across the six one-thread positions.
+reached **209,168 NPS** and the rook ending reached **195,395 NPS**. Monumla
+measured **11.04–25.66%** of Stockfish 19 across the six one-thread positions.
 The rook ending remains the furthest from the 50% target.
 
 [The strength report](latest-strength.json), [its chart](strength.png), and

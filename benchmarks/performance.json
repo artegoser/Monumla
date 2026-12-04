@@ -2276,28 +2276,28 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "checkers-russian": {
-              "median_ms": 36.659991998021724,
-              "min_ms": 36.03988300164929,
-              "max_ms": 37.15934099818696
+              "median_ms": 37.17141600282048,
+              "min_ms": 36.461745999986306,
+              "max_ms": 37.97754499828443
             }
           },
           "relative_throughput": 1.0
         },
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
-          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "binary_sha256": "88f7fe6f7ba42bdda2cf890102dfb7febf459fabd3ced42f0fdd6b607d5d9260",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "checkers-russian": {
-              "median_ms": 26.48149100059527,
-              "min_ms": 26.075871999637457,
-              "max_ms": 26.727030002803076
+              "median_ms": 27.004570001736283,
+              "min_ms": 26.378389997262275,
+              "max_ms": 27.35691899943049
             }
           },
-          "relative_throughput": 1.384362836563759
+          "relative_throughput": 1.3764861281046323
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -2319,71 +2319,28 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "go-9": {
-              "median_ms": 58.48545100161573,
-              "min_ms": 56.698375003179535,
-              "max_ms": 59.93520899937721
+              "median_ms": 58.33928799984278,
+              "min_ms": 56.453278000844875,
+              "max_ms": 60.599356998864096
             }
           },
           "relative_throughput": 1.0
         },
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
-          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "binary_sha256": "88f7fe6f7ba42bdda2cf890102dfb7febf459fabd3ced42f0fdd6b607d5d9260",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "go-9": {
-              "median_ms": 48.21446099958848,
-              "min_ms": 46.69426299733459,
-              "max_ms": 49.915067000256386
+              "median_ms": 48.14687200268963,
+              "min_ms": 47.413921001862036,
+              "max_ms": 49.00179100150126
             }
           },
-          "relative_throughput": 1.2130271663125076
-        }
-      ],
-      "build_id": "rust1.99.1-release-to-thin-lto"
-    },
-    "native-go-19-rust1.99.1-release-to-thin-lto": {
-      "runtime": "native",
-      "suite": {
-        "id": "go-19",
-        "ruleset": "go:19",
-        "depth": 2,
-        "nodes": 100000,
-        "lines": 1,
-        "seed": 1,
-        "fixture_sha256": {},
-        "warmups": 5,
-        "warmup_ms": 1000
-      },
-      "points": [
-        {
-          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
-          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
-          "timings": {
-            "go-19": {
-              "median_ms": 1233.5419449991605,
-              "min_ms": 1218.3783619984752,
-              "max_ms": 1333.0701189988758
-            }
-          },
-          "relative_throughput": 1.0
-        },
-        {
-          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
-          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
-          "timings": {
-            "go-19": {
-              "median_ms": 984.123238002212,
-              "min_ms": 980.1184060015657,
-              "max_ms": 1026.8072289982229
-            }
-          },
-          "relative_throughput": 1.253442554108643
+          "relative_throughput": 1.2116942508037443
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -2406,28 +2363,28 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "go-19-midgame": {
-              "median_ms": 1721.4000259991735,
-              "min_ms": 1694.2535970010795,
-              "max_ms": 1783.6416700010886
+              "median_ms": 1982.801706999453,
+              "min_ms": 1932.6275370003714,
+              "max_ms": 2421.456208001473
             }
           },
           "relative_throughput": 1.0
         },
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
-          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "binary_sha256": "88f7fe6f7ba42bdda2cf890102dfb7febf459fabd3ced42f0fdd6b607d5d9260",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "go-19-midgame": {
-              "median_ms": 1087.5295160003589,
-              "min_ms": 1057.277502000943,
-              "max_ms": 1141.81566499974
+              "median_ms": 1294.29834199982,
+              "min_ms": 1243.531571002677,
+              "max_ms": 1394.8603829994681
             }
           },
-          "relative_throughput": 1.5828536151644141
+          "relative_throughput": 1.5319510522866209
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -2449,28 +2406,28 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-setup": {
-              "median_ms": 46.412443996814545,
-              "min_ms": 45.72102399833966,
-              "max_ms": 46.67383299965877
+              "median_ms": 56.83229799979017,
+              "min_ms": 48.67306099913549,
+              "max_ms": 65.10890500067035
             }
           },
           "relative_throughput": 1.0
         },
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
-          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "binary_sha256": "88f7fe6f7ba42bdda2cf890102dfb7febf459fabd3ced42f0fdd6b607d5d9260",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-setup": {
-              "median_ms": 19.821732999844244,
-              "min_ms": 19.3590540002333,
-              "max_ms": 20.41213200209313
+              "median_ms": 25.073671000427566,
+              "min_ms": 20.921302002534503,
+              "max_ms": 29.64905800035922
             }
           },
-          "relative_throughput": 2.3414927442105715
+          "relative_throughput": 2.2666125753512936
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -2495,28 +2452,28 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-ready": {
-              "median_ms": 172.29289000169956,
-              "min_ms": 169.80395499922452,
-              "max_ms": 194.66342800296843
+              "median_ms": 178.66461200173944,
+              "min_ms": 176.42569199961144,
+              "max_ms": 194.74508500206866
             }
           },
           "relative_throughput": 1.0
         },
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
-          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "binary_sha256": "88f7fe6f7ba42bdda2cf890102dfb7febf459fabd3ced42f0fdd6b607d5d9260",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-ready": {
-              "median_ms": 84.97070200246526,
-              "min_ms": 83.96714400078054,
-              "max_ms": 90.25528199708788
+              "median_ms": 87.61265599969192,
+              "min_ms": 86.57322599901818,
+              "max_ms": 109.75315799805685
             }
           },
-          "relative_throughput": 2.0276740799046338
+          "relative_throughput": 2.0392557440829973
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -2541,71 +2498,28 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-damaged": {
-              "median_ms": 197.5738109977101,
-              "min_ms": 196.39501499841572,
-              "max_ms": 205.2415270009078
+              "median_ms": 205.3513809987635,
+              "min_ms": 203.24283099762397,
+              "max_ms": 316.65467899802024
             }
           },
           "relative_throughput": 1.0
         },
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
-          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "binary_sha256": "88f7fe6f7ba42bdda2cf890102dfb7febf459fabd3ced42f0fdd6b607d5d9260",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-damaged": {
-              "median_ms": 108.30973799966159,
-              "min_ms": 107.34788999980083,
-              "max_ms": 109.22939699958079
+              "median_ms": 111.47738699946785,
+              "min_ms": 108.77484800221282,
+              "max_ms": 113.72267600017949
             }
           },
-          "relative_throughput": 1.8241555620633798
-        }
-      ],
-      "build_id": "rust1.99.1-release-to-thin-lto"
-    },
-    "native-tictactoe-3-rust1.99.1-release-to-thin-lto": {
-      "runtime": "native",
-      "suite": {
-        "id": "tictactoe-3",
-        "ruleset": "tictactoe",
-        "depth": 3,
-        "nodes": 100000,
-        "lines": 1,
-        "seed": 1,
-        "fixture_sha256": {},
-        "warmups": 5,
-        "warmup_ms": 1000
-      },
-      "points": [
-        {
-          "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
-          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
-          "timings": {
-            "tictactoe-3": {
-              "median_ms": 1.675236999290064,
-              "min_ms": 1.6326369986927602,
-              "max_ms": 1.7410569998901337
-            }
-          },
-          "relative_throughput": 1.0
-        },
-        {
-          "revision": "90e5358aa021bccdc230ad040a688255147180fe",
-          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
-          "timings": {
-            "tictactoe-3": {
-              "median_ms": 1.1947479979426134,
-              "min_ms": 1.1455079984443728,
-              "max_ms": 1.2169980000180658
-            }
-          },
-          "relative_throughput": 1.4021676555849978
+          "relative_throughput": 1.8420900105933031
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -2627,28 +2541,28 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "tictactoe-5": {
-              "median_ms": 21.199230999627616,
-              "min_ms": 20.72609199967701,
-              "max_ms": 21.34645999831264
+              "median_ms": 21.878751998883672,
+              "min_ms": 21.65082200008328,
+              "max_ms": 22.590492000745144
             }
           },
           "relative_throughput": 1.0
         },
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
-          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "binary_sha256": "88f7fe6f7ba42bdda2cf890102dfb7febf459fabd3ced42f0fdd6b607d5d9260",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "tictactoe-5": {
-              "median_ms": 15.892499999608845,
-              "min_ms": 15.751130998978624,
-              "max_ms": 15.984881003532792
+              "median_ms": 16.38981399810291,
+              "min_ms": 16.23777299755602,
+              "max_ms": 18.946603002405027
             }
           },
-          "relative_throughput": 1.3339141733616098
+          "relative_throughput": 1.3348993467171804
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -2670,28 +2584,28 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "tictactoe-rectangular": {
-              "median_ms": 61.33161599791492,
-              "min_ms": 60.496628000692,
-              "max_ms": 61.73336600113544
+              "median_ms": 65.01775499782525,
+              "min_ms": 63.288196000939934,
+              "max_ms": 70.84346299961908
             }
           },
           "relative_throughput": 1.0
         },
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
-          "binary_sha256": "896f75154f1650bdcae55ff2e889b55aa6c5221be203a15af1280d1343945153",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "binary_sha256": "88f7fe6f7ba42bdda2cf890102dfb7febf459fabd3ced42f0fdd6b607d5d9260",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "tictactoe-rectangular": {
-              "median_ms": 45.41640599927632,
-              "min_ms": 44.96576599922264,
-              "max_ms": 45.872853999753715
+              "median_ms": 48.29469100150163,
+              "min_ms": 47.756531999766594,
+              "max_ms": 52.629490000981605
             }
           },
-          "relative_throughput": 1.3504286534450172
+          "relative_throughput": 1.3462712701858606
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -2713,7 +2627,7 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "checkers-russian": {
               "median_ms": 47.18518200000108,
@@ -2726,7 +2640,7 @@
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
           "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "checkers-russian": {
               "median_ms": 40.5628740000102,
@@ -2756,7 +2670,7 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "go-9": {
               "median_ms": 71.41535699999076,
@@ -2769,7 +2683,7 @@
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
           "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "go-9": {
               "median_ms": 63.20499199999904,
@@ -2799,7 +2713,7 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "go-19": {
               "median_ms": 1711.4661940000078,
@@ -2812,7 +2726,7 @@
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
           "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "go-19": {
               "median_ms": 1463.9670850000111,
@@ -2843,7 +2757,7 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "go-19-midgame": {
               "median_ms": 2273.180438999989,
@@ -2856,7 +2770,7 @@
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
           "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "go-19-midgame": {
               "median_ms": 1594.5728530000197,
@@ -2886,7 +2800,7 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-setup": {
               "median_ms": 55.85053599998355,
@@ -2899,7 +2813,7 @@
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
           "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-setup": {
               "median_ms": 28.10212799999863,
@@ -2932,7 +2846,7 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-ready": {
               "median_ms": 206.20791599998483,
@@ -2945,7 +2859,7 @@
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
           "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-ready": {
               "median_ms": 108.61078700001235,
@@ -2978,7 +2892,7 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-damaged": {
               "median_ms": 237.82491799999843,
@@ -2991,7 +2905,7 @@
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
           "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "battleship-damaged": {
               "median_ms": 135.87236700000358,
@@ -3021,7 +2935,7 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "tictactoe-3": {
               "median_ms": 2.1881960000027902,
@@ -3034,7 +2948,7 @@
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
           "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "tictactoe-3": {
               "median_ms": 1.7677569999941625,
@@ -3064,7 +2978,7 @@
         {
           "revision": "b07f0a4cd0b5285275017c0d7edef34de2640678",
           "binary_sha256": "9cf1c190fc834055a0f81def1f53569f06daec9aa3c605869d7c2ffc57950419",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "tictactoe-rectangular": {
               "median_ms": 74.88275099999737,
@@ -3077,7 +2991,7 @@
         {
           "revision": "90e5358aa021bccdc230ad040a688255147180fe",
           "binary_sha256": "20cfb34b6f5a9b7f05ab03f746f3865e9913e9db574fe2c5a9b6991dba747186",
-          "measured_at": "2026-12-04T21:47:13.965751+00:00",
+          "measured_at": "2026-12-04T21:54:44.707865+00:00",
           "timings": {
             "tictactoe-rectangular": {
               "median_ms": 61.35346600000048,

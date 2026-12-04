@@ -35,6 +35,11 @@ python3 scripts/bench/strength.py match \
   --out target/monumla-bench/comparison
 ```
 
+When building an archived revision into the shared Cargo target directory,
+extract with fresh file timestamps (`tar -xm`). Historical timestamps can
+make Cargo reuse artifacts from newer source. Check the frozen binary hash
+against the expected build before publishing its revision.
+
 Rulesets: `chess`, `checkers` (Russian), `checkers-international`, `go` (9×9 area scoring). Both hosts use the **existing browser game construction and the single RuntimeDomain**. Games contain no experiment or search adapters. Complete core turn inputs cross the JSON-lines boundary; both hosts replay every action and must agree on the full position/history key. Incompatible rules or openings abort the experiment. Binary hashes and settings are recorded. Prefixes are generated deterministically by ordinary rules; curate a broader representative opening suite before large strength tests. `--time-ms 0 --depth 2 --nodes 10000` gives deterministic fixed-work comparisons. Native JSON support is an example/dev dependency, not part of the WASM library's dependency graph.
 
 The runner reports candidate-relative results, not a transferable absolute rating. A same-binary smoke test verifies the protocol and rules replay, not engine quality. Games unfinished at the ply cap are **excluded**, never adjudicated draws. Too many unfinished games invalidates useful strength conclusions.
@@ -215,6 +220,9 @@ python3 scripts/bench/strength_history.py \
 The matrix shares CPU slots across all pairs, so at most one pair owns each selected CPU. Atomic result-table updates preserve completed games across interruption. Resume verifies binary hashes, search budgets, opening protocol, pool plan, CPU settings and move caps; it runs only missing game numbers, including a missing counterpart of an already completed game. It archives interrupted move traces and records the restart. Completed results, including exclusions and losses, are never rerun to improve their score. Do not build over the frozen executable paths during an experiment.
 
 Publishing a matrix verifies coverage and the common source/binary pair against each pool's own manifest. The complete report includes termination counts and explicitly labels search forfeits; a budget failure is not silently described as a checkmate or a tactical strength gain. Failed pools remain visible and do not update the league. All pools must finish processing before publication.
+
+To include later pilots while retaining the matrix, pass their match directories
+after `--matrix MATRIX_DIRECTORY` when generating the strength report.
 
 The online league export now continues its saved ratings instead of resetting them on each report. Imported matches are fingerprinted; regenerating a report cannot count them twice. Once fingerprinted, the saved league can continue even after older raw logs are removed. Predeclared schedules must finish before import. The standalone `league.py --previous OLD_JSON --out NEW_JSON ...` also supports continuation. Disconnected opponent networks are labeled by `rating_component`; their independently initialized ratings must not be compared. All these ratings remain provisional internal measurements.
 
