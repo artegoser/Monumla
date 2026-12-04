@@ -48,6 +48,25 @@ impl AttackMasks {
         self.attacked_on(by, target, self.occupied, 0)
     }
 
+    pub(crate) fn has_king_step(&self, side: ChessSide, from: Position, quiet_only: bool) -> bool {
+        let blocked = if quiet_only {
+            self.occupied
+        } else {
+            self.sides[side_index(side)] | self.piece(side.opponent(), KING)
+        };
+        let mut targets = KING_ATTACKERS[square_index(from)] & !blocked;
+        while targets != 0 {
+            let index = targets.trailing_zeros() as u16;
+            let to = Position::new(index % 8, index / 8);
+            let captured = (self.occupied & bit_at(to) != 0).then_some(to);
+            if !self.attacked_after_move(side.opponent(), to, from, to, captured) {
+                return true;
+            }
+            targets &= targets - 1;
+        }
+        false
+    }
+
     #[inline]
     fn piece(&self, side: ChessSide, kind: EntityTypeId) -> u64 {
         self.pieces[side_offset(side) + kind.get() as usize - 1]
@@ -192,6 +211,39 @@ mod tests {
     use super::*;
     use crate::{interaction::is_tactical, ChessInteractionRules, ChessMoveKind, ChessRules};
     use monumla_core::{ChoiceKind, EntityId, InteractionRules, StateMap};
+
+    #[test]
+    fn masked_king_step_witness_agrees_with_ordinary_steps() {
+        let rules = ChessRules::standard();
+        for fen in [
+            crate::STANDARD_FEN,
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+            "4k3/P7/8/8/8/8/4r3/4K3 w - - 0 1",
+            "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 11",
+            "k7/2Q5/2K5/8/8/8/8/8 b - - 0 1",
+        ] {
+            let game = rules.from_fen(fen).unwrap();
+            let state = game.timeline.current();
+            let side = rules.side_to_move(state).unwrap();
+            let king = rules.king(state, side).unwrap();
+            let from = state.entity(king).unwrap().position;
+            let ordinary = rules
+                .legal_moves_with_history(state, Some(game.timeline.history()), king)
+                .unwrap();
+            let masks = AttackMasks::from_state(state).unwrap();
+            for quiet_only in [false, true] {
+                let expected = ordinary.iter().any(|movement| {
+                    movement.kind == ChessMoveKind::Normal
+                        && (!quiet_only || movement.capture.is_none())
+                });
+                assert_eq!(
+                    masks.has_king_step(side, from, quiet_only),
+                    expected,
+                    "{fen}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn masked_choice_summaries_match_starting_choices() {

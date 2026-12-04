@@ -169,6 +169,25 @@ impl KingSafety {
         }
         masks.move_summary(self.side, entity)
     }
+
+    fn move_witness(&self, entity: &EntityState, quiet_only: bool) -> Option<bool> {
+        if entity.entity_type == KING && entity.owner == self.side.player() {
+            // A king step is sufficient. Leave castling and other moves to the
+            // ordinary generator if the masks cannot prove a legal step.
+            return self
+                .masks
+                .as_ref()?
+                .has_king_step(self.side, entity.position, quiet_only)
+                .then_some(true);
+        }
+        self.move_summary(entity).map(|summary| {
+            if quiet_only {
+                summary.quiet_move
+            } else {
+                summary.count != 0
+            }
+        })
+    }
 }
 
 impl ChessRules {
@@ -568,10 +587,16 @@ impl ChessRules {
         safety: &mut Option<KingSafety>,
     ) -> Result<bool, ChessError> {
         for entity in state.entities.values().filter(|e| e.owner == side.player()) {
-            if !self
-                .legal_moves_up_to(state, history, entity.id, safety, 1, false)?
-                .is_empty()
-            {
+            let known = safety
+                .as_ref()
+                .and_then(|assessment| assessment.move_witness(entity, false));
+            let legal = match known {
+                Some(legal) => legal,
+                None => !self
+                    .legal_moves_up_to(state, history, entity.id, safety, 1, false)?
+                    .is_empty(),
+            };
+            if legal {
                 return Ok(true);
             }
         }
@@ -590,15 +615,14 @@ impl ChessRules {
             .values()
             .filter(|entity| entity.owner == side.player() && entity.controller == entity.owner)
         {
-            let summary = safety
+            let known = safety
                 .as_ref()
-                .and_then(|assessment| assessment.move_summary(entity));
-            let quiet = if let Some(summary) = summary {
-                summary.quiet_move
-            } else {
-                !self
+                .and_then(|assessment| assessment.move_witness(entity, true));
+            let quiet = match known {
+                Some(quiet) => quiet,
+                None => !self
                     .legal_moves_up_to(state, history, entity.id, safety, 1, true)?
-                    .is_empty()
+                    .is_empty(),
             };
             if quiet {
                 return Ok(true);
