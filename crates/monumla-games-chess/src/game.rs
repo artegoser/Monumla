@@ -365,9 +365,18 @@ impl ChessRules {
         let actor = state.entity(entity)?;
         let side =
             ChessSide::from_player(actor.owner).ok_or(ChessError::UnknownSide(actor.owner))?;
+        let moves = self.pseudo_moves_with_history(state, history, entity)?;
+        let standard = self.pieces.len() == 6;
+        let normal_moves_safe = if standard && actor.entity_type != KING && !moves.is_empty() {
+            let king = state.entity(self.king(state, side)?)?.position;
+            !self.could_uncover_check(state, side, king, actor.position)?
+                && !self.is_square_attacked(state, side.opponent(), king)?
+        } else {
+            false
+        };
         let mut found = false;
         let mut scratch = state.clone();
-        for movement in self.pseudo_moves_with_history(state, history, entity)? {
+        for movement in moves {
             if let Some(captured) = movement.capture {
                 if state.entity(captured)?.entity_type == KING {
                     continue;
@@ -375,9 +384,9 @@ impl ChessRules {
             }
             // Built-in attack rules read placement and ownership during this
             // probe. The ordinary move still records metadata and reactions.
-            let checked = if self.pieces.len() == 6
-                && !matches!(movement.kind, ChessMoveKind::Castle { .. })
-            {
+            let checked = if normal_moves_safe && movement.kind == ChessMoveKind::Normal {
+                false
+            } else if standard && !matches!(movement.kind, ChessMoveKind::Castle { .. }) {
                 scratch.inspect_move(entity, movement.to, movement.capture, |after| {
                     self.in_check(after, side)
                 })?
@@ -394,6 +403,35 @@ impl ChessRules {
             }
         }
         Ok(found)
+    }
+
+    fn could_uncover_check(
+        &self,
+        state: &GameState,
+        side: ChessSide,
+        king: Position,
+        origin: Position,
+    ) -> Result<bool, ChessError> {
+        let dx = i32::from(origin.x) - i32::from(king.x);
+        let dy = i32::from(origin.y) - i32::from(king.y);
+        let diagonal = dx != 0 && dy != 0;
+        if diagonal && dx.abs() != dy.abs() {
+            return Ok(false);
+        }
+        let slider = if diagonal { BISHOP } else { ROOK };
+        let mut at = origin;
+        // In a normal move the destination stays occupied. Only the vacated
+        // origin can expose an attack from behind the moving piece.
+        while let Some(next) =
+            crate::piece::offset(state, at, dx.signum() as i16, dy.signum() as i16)
+        {
+            if let Some(piece) = state.entity_at(next)? {
+                return Ok(piece.owner == side.opponent().player()
+                    && (piece.entity_type == slider || piece.entity_type == QUEEN));
+            }
+            at = next;
+        }
+        Ok(false)
     }
     pub(crate) fn has_legal_move(
         &self,
