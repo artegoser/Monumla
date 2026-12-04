@@ -307,3 +307,9 @@ The `fb57516` candidate won five of six 250 ms games against `b07f0a4` by checkm
 The `c198263` build won seven games by checkmate against `b07f0a4` at 250 ms per move. The eighth game hit the 160-ply limit. Three swapped-color pairs finished, and the conservative paired 95% score interval was 29.2–100%. The result leaves the playing-strength change uncertain.
 
 The fixed-work comparison, Stockfish report and paired matches are saved under `target/monumla-bench/chess-throughput-dec/shared-history-view-*`.
+
+`33eee13` stores single-choice inputs inline and indexes densely assigned entity IDs directly. The 15-case native matrix against `8cd06df` preserved nodes, scores and lines on all cases. Chess ran 1.10–1.19× as fast and checkers ran 1.12–1.18× as fast. The solved tic-tac-toe wall-time ranges overlapped. Its fixed-work instruction count fell from 652.9 million to 648.1 million, then to 628.4 million with inline active players.
+
+`12d7c8e` retains ordinary choice preparation while search explores sibling moves. Compared with `b77418e`, all four fixed-depth chess fixtures preserved nodes, scores and lines and ran 1.08–1.10× as fast. The rook ending's 10,000-node profile fell from 420.0 million to 399.0 million instructions. The latest one-thread Stockfish run measured 10.02–22.04% across the six positions, with 170,561 NPS in the rook ending. The 50% threshold remains open.
+
+Verification covered the release workspace, Clippy, the three slow perft tests, 15 unchanged protocol position keys, the production build, Svelte diagnostics, 70 browser search tests and 10 server tests. Raw measurements are under `target/monumla-bench/chess-throughput-dec/` with the prefixes `shared-compact-turns`, `shared-inline-player` and `shared-action-context`.
