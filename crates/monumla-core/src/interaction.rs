@@ -38,6 +38,18 @@ pub struct DirectMove {
     pub removed: Option<EntityId>,
 }
 
+/// Facts about the choices at the start of a turn, for consumers that do not
+/// need their labels or input payloads yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChoiceSummary {
+    /// Number of choices the ordinary interaction would issue.
+    pub count: usize,
+    /// A complete quiet move is available and does not declare a loss.
+    pub quiet_move: bool,
+    /// An action might remove an entity or change its type or controller.
+    pub tactical: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ChoiceSpec {
     #[serde(skip)]
@@ -234,6 +246,13 @@ pub enum InteractionError {
 /// resolve a selected choice. A rule may mutate `turn.working` by recording a
 /// step, or it may only update `draft` while collecting a multi-part input.
 pub trait InteractionRules {
+    fn summarize_choices(
+        &self,
+        _turn: &TurnSession,
+    ) -> Result<Option<ChoiceSummary>, InteractionError> {
+        Ok(None)
+    }
+
     /// An immediate threat that must be answered with a legal response, even
     /// when the response has no material effects (for example a chess check).
     fn requires_response(&self, _turn: &TurnSession) -> Result<bool, InteractionError> {
@@ -384,6 +403,13 @@ pub fn recorded_step(kind: impl Into<String>) -> RecordedAction {
 }
 
 impl<R: InteractionRules + ?Sized> InteractionRules for std::sync::Arc<R> {
+    fn summarize_choices(
+        &self,
+        turn: &TurnSession,
+    ) -> Result<Option<ChoiceSummary>, InteractionError> {
+        (**self).summarize_choices(turn)
+    }
+
     fn requires_response(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
         (**self).requires_response(turn)
     }
@@ -405,6 +431,13 @@ impl<R: InteractionRules + ?Sized> InteractionRules for std::sync::Arc<R> {
 }
 
 impl<R: InteractionRules + ?Sized> InteractionRules for std::rc::Rc<R> {
+    fn summarize_choices(
+        &self,
+        turn: &TurnSession,
+    ) -> Result<Option<ChoiceSummary>, InteractionError> {
+        (**self).summarize_choices(turn)
+    }
+
     fn requires_response(&self, turn: &TurnSession) -> Result<bool, InteractionError> {
         (**self).requires_response(turn)
     }

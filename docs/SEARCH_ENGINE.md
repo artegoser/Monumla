@@ -4,6 +4,8 @@
 
 `RuntimeDomain` is the single connection between the core runtime and the search algorithm. It enumerates complete turns through authoritative choices, including draft inputs, promotion options, and capture continuations. Selection cycles and duplicate completed turns are discarded. Returned actions contain the core `TurnInput`, so a browser worker can send them back for validation and replay through the same rules as a human move. `EntityActionPath` also lives in core; draughts rules use it for legal capture paths.
 
+Rules can summarize the choices at the start of a turn and describe the effects of a unique one-step move. The shared runtime uses those summaries for mobility and quiescence. It replays the ordinary choice when search visits a deferred move. Choices that gather further input still run through full turn enumeration.
+
 The WASM host registers the existing chess, Russian/international draughts, Go, Battleship, or tic-tac-toe rules. Its game-specific switches create ordinary rules and format notation; they do not implement search or evaluation. Go uses this same route, including pass and scoring-review choices. Resignation is discarded when a non-losing continuation exists, based on the declared outcome rather than an action name.
 
 ## Algorithm

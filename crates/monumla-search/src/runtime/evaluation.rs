@@ -159,7 +159,12 @@ impl RuntimeDomain {
             };
         }
         drop(weights);
-        let choices = self.driver(position)?.interaction().choices.len();
+        let interaction = self.prepared(position)?;
+        let choices = if let Some(summary) = interaction.summary()? {
+            summary.count
+        } else {
+            interaction.driver()?.interaction().choices.len()
+        };
         let mobility = (choices.min(60) as i32).min(80);
         score += if allied(state, active(state)?, perspective) {
             mobility

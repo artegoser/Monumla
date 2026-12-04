@@ -258,14 +258,27 @@ fn direct_moves_are_ordered_before_their_rules_execute() {
     use monumla_core::{ChoiceKind, EntityId};
     struct Moves {
         calls: Rc<std::cell::Cell<usize>>,
+        lists: Rc<std::cell::Cell<usize>>,
         deferred: bool,
     }
     impl InteractionRules for Moves {
+        fn summarize_choices(
+            &self,
+            _: &TurnSession,
+        ) -> Result<Option<ChoiceSummary>, InteractionError> {
+            Ok(self.deferred.then_some(ChoiceSummary {
+                count: 2,
+                quiet_move: true,
+                tactical: true,
+            }))
+        }
+
         fn choices(
             &self,
             _: &TurnSession,
             _: &StateMap,
         ) -> Result<Vec<ChoiceSpec>, InteractionError> {
+            self.lists.set(self.lists.get() + 1);
             let mut quiet = ChoiceSpec::position(Position::new(1, 0));
             let mut capture = ChoiceSpec::position(Position::new(1, 1));
             if self.deferred {
@@ -296,19 +309,24 @@ fn direct_moves_are_ordered_before_their_rules_execute() {
         }
     }
     let (_, position, calls) = witness_game(true);
+    let lists = Rc::new(std::cell::Cell::new(0));
     let make = |deferred| {
         let calls = calls.clone();
+        let lists = lists.clone();
         RuntimeDomain::new(RuleRegistry::new(), move |_| {
             Ok(Rc::new(Moves {
                 calls: calls.clone(),
+                lists: lists.clone(),
                 deferred,
             }))
         })
     };
     let deferred = make(true);
     assert_eq!(deferred.allows_stand_pat(&position).unwrap(), Some(true));
+    assert_eq!(lists.get(), 0);
     let actions = deferred.actions(&position).unwrap();
     assert_eq!(calls.get(), 0);
+    assert_eq!(lists.get(), 1);
 
     let eager = make(false);
     let reference = eager.actions(&position).unwrap();

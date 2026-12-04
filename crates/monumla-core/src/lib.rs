@@ -27,7 +27,7 @@ pub use ids::{AbilityId, ChoiceId, EntityId, EntityTypeId, PlayerId, TeamId};
 pub use information::InformationRule;
 pub use interaction::{
     recorded_step, Choice, ChoiceInput, ChoiceIssuer, ChoiceKind, ChoicePurpose, ChoiceSpec,
-    DirectMove, Interaction, InteractionDriver, InteractionError, InteractionFlow,
+    ChoiceSummary, DirectMove, Interaction, InteractionDriver, InteractionError, InteractionFlow,
     InteractionRules, InteractionUpdate,
 };
 pub use rules::{

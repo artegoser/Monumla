@@ -4,12 +4,13 @@
 //! estimates and hidden-information constraints are ordinary ruleset knowledge.
 use crate::{fingerprint, NodeRole, Quiescence, SearchDomain};
 use monumla_core::{
-    ChoiceInput, DirectMove, GameOutcome, GameState, GameTimeline, InteractionDriver,
-    InteractionError, InteractionRules, PlayerId, Position, RuleContext, RuleRegistry, StateChange,
-    TurnInput, TurnSession,
+    ChoiceInput, ChoiceSummary, DirectMove, GameOutcome, GameState, GameTimeline,
+    InteractionDriver, InteractionError, InteractionRules, PlayerId, Position, RuleContext,
+    RuleRegistry, StateChange, TurnInput, TurnSession,
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    cell::OnceCell,
     collections::{hash_map::DefaultHasher, HashMap, HashSet},
     hash::{Hash, Hasher},
     rc::Rc,
@@ -21,6 +22,34 @@ mod generation;
 use evaluation::{allied, entity_features};
 
 type Factory = dyn Fn(&GameTimeline) -> Result<Rc<dyn InteractionRules>, InteractionError>;
+type Driver = InteractionDriver<Rc<dyn InteractionRules>>;
+
+struct PreparedInteraction {
+    rules: Rc<dyn InteractionRules>,
+    turn: TurnSession,
+    driver: OnceCell<Driver>,
+    summary: OnceCell<Option<ChoiceSummary>>,
+}
+
+impl PreparedInteraction {
+    fn summary(&self) -> Result<Option<ChoiceSummary>, InteractionError> {
+        if let Some(summary) = self.summary.get() {
+            return Ok(*summary);
+        }
+        let summary = self.rules.summarize_choices(&self.turn)?;
+        let _ = self.summary.set(summary);
+        Ok(summary)
+    }
+
+    fn driver(&self) -> Result<Driver, InteractionError> {
+        if let Some(driver) = self.driver.get() {
+            return Ok(driver.clone());
+        }
+        let driver = InteractionDriver::new(self.rules.clone(), self.turn.clone())?;
+        let _ = self.driver.set(driver.clone());
+        Ok(driver)
+    }
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct RuntimeAction {
@@ -61,7 +90,7 @@ impl std::fmt::Debug for RuntimeAction {
 pub struct RuntimeDomain {
     registry: RuleRegistry,
     factory: Rc<Factory>,
-    drivers: Mutex<HashMap<u128, InteractionDriver<Rc<dyn InteractionRules>>>>,
+    interactions: Mutex<HashMap<u128, Rc<PreparedInteraction>>>,
     outcomes: Mutex<HashMap<u128, Option<GameOutcome>>>,
     cache: Mutex<HashMap<u128, Vec<RuntimeAction>>>,
     weights: Mutex<HashMap<u128, i32>>,
@@ -76,7 +105,7 @@ impl RuntimeDomain {
         Self {
             registry,
             factory: Rc::new(factory),
-            drivers: Mutex::new(HashMap::new()),
+            interactions: Mutex::new(HashMap::new()),
             outcomes: Mutex::new(HashMap::new()),
             cache: Mutex::new(HashMap::new()),
             weights: Mutex::new(HashMap::new()),
@@ -105,23 +134,31 @@ impl RuntimeDomain {
         outcomes.insert(key, outcome.clone());
         Ok(outcome)
     }
-    fn driver(
+    fn prepared(
         &self,
         position: &GameTimeline,
-    ) -> Result<InteractionDriver<Rc<dyn InteractionRules>>, InteractionError> {
+    ) -> Result<Rc<PreparedInteraction>, InteractionError> {
         let key = position.semantic_digest();
-        if let Some(driver) = self.drivers.lock().unwrap().get(&key) {
-            return Ok(driver.clone());
+        if let Some(interaction) = self.interactions.lock().unwrap().get(&key) {
+            return Ok(interaction.clone());
         }
         let player = active(position.current())?;
-        let driver =
-            InteractionDriver::new((self.factory)(position)?, position.begin_turn(player)?)?;
-        let mut drivers = self.drivers.lock().unwrap();
-        if drivers.len() >= 16 {
-            drivers.clear();
+        let interaction = Rc::new(PreparedInteraction {
+            rules: (self.factory)(position)?,
+            turn: position.begin_turn(player)?,
+            driver: OnceCell::new(),
+            summary: OnceCell::new(),
+        });
+        let mut interactions = self.interactions.lock().unwrap();
+        if interactions.len() >= 16 {
+            interactions.clear();
         }
-        drivers.insert(key, driver.clone());
-        Ok(driver)
+        interactions.insert(key, interaction.clone());
+        Ok(interaction)
+    }
+
+    fn driver(&self, position: &GameTimeline) -> Result<Driver, InteractionError> {
+        self.prepared(position)?.driver()
     }
 
     fn replay(
@@ -378,8 +415,15 @@ impl SearchDomain for RuntimeDomain {
                 }))
     }
     fn allows_stand_pat(&self, position: &GameTimeline) -> Result<Option<bool>, Self::Error> {
-        if self.driver(position)?.requires_response()? {
+        let interaction = self.prepared(position)?;
+        if interaction.rules.requires_response(&interaction.turn)? {
             return Ok(Some(false));
+        }
+        if interaction
+            .summary()?
+            .is_some_and(|summary| summary.quiet_move)
+        {
+            return Ok(Some(true));
         }
         let cached = self
             .cache
@@ -415,13 +459,20 @@ impl SearchDomain for RuntimeDomain {
         &self,
         position: &GameTimeline,
     ) -> Result<Option<Quiescence<RuntimeAction>>, Self::Error> {
-        let all = self.actions(position)?;
-        if self.driver(position)?.requires_response()? {
+        let interaction = self.prepared(position)?;
+        if interaction.rules.requires_response(&interaction.turn)? {
             return Ok(Some(Quiescence {
-                actions: all,
+                actions: self.actions(position)?,
                 stand_pat: false,
             }));
         }
+        if interaction
+            .summary()?
+            .is_some_and(|summary| !summary.tactical)
+        {
+            return Ok(None);
+        }
+        let all = self.actions(position)?;
         let count = all.len();
         let actions: Vec<_> = all.into_iter().filter(Self::tactical).collect();
         if actions.is_empty() {
