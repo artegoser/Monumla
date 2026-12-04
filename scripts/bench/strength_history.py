@@ -128,9 +128,8 @@ def record_gains(database, report):
 def plot(report, destination, title="Monumla · strength evidence by pool"):
     from matplotlib.figure import Figure
 
-    fig = Figure(
-        figsize=(14, max(5, len(report["pools"]) * 0.7 + 1.5)), layout="constrained"
-    )
+    visible_rows = sum(max(1, len(rows)) for rows in report["pools"].values())
+    fig = Figure(figsize=(14, max(5, visible_rows * 0.7 + 1.5)), layout="constrained")
     ax = fig.subplots()
     ax.axvline(0, color="#888888", linewidth=1)
     labels = []
@@ -139,6 +138,9 @@ def plot(report, destination, title="Monumla · strength evidence by pool"):
 
     def number(value):
         return float(value) if value is not None else None
+
+    def clipped(value):
+        return max(-cap, min(cap, value))
 
     for pool, rows in report["pools"].items():
         for row in rows or [None]:
@@ -155,7 +157,6 @@ def plot(report, destination, title="Monumla · strength evidence by pool"):
             else:
                 low, high = [number(row["delta_elo"][key]) for key in ["low", "high"]]
                 point = number(row["delta_elo"]["point"])
-                clipped = lambda value: max(-cap, min(cap, value))
                 color = "#39733c" if row["supported_gain"] else "#687787"
                 ax.plot(
                     [clipped(low), clipped(high)],
@@ -180,17 +181,19 @@ def plot(report, destination, title="Monumla · strength evidence by pool"):
                             marker=">" if endpoint > 0 else "<",
                             color=color,
                         )
-                ids = row["identities"]
-                label = (
-                    lambda side: f"{(ids[side]['revision'] or ids[side]['binary_sha256'])[:7]} / {ids[side]['settings']['time_ms']}ms"
-                )
+
+                def label(side):
+                    identity = row["identities"][side]
+                    source = identity["revision"] or identity["binary_sha256"]
+                    return f"{source[:7]} / {identity['settings']['time_ms']}ms"
+
                 point_text = (
                     f"Δ {point:+.1f}" if math.isfinite(point) else "no finite estimate"
                 )
                 ax.text(
                     cap + 35,
                     index,
-                    f"{label('baseline')} → {label('candidate')}\n{row.get('paired_wdl',row['wdl'])} paired W/D/L · {row['complete_pairs']} pairs · {point_text}"
+                    f"{label('baseline')} → {label('candidate')}\n{row.get('paired_wdl', row['wdl'])} paired W/D/L · {row['complete_pairs']} pairs · {point_text}"
                     + (
                         f"\nAll scored games: {row['wdl']}"
                         if row.get("unpaired_finished_games")
@@ -214,7 +217,7 @@ def plot(report, destination, title="Monumla · strength evidence by pool"):
         "Candidate relative Elo · 95% pair-based bounds · arrows indicate bounds/estimates beyond plotted range"
     )
     ax.spines[["top", "right"]].set_visible(False)
-    if report.get("matrix"):
+    if report.get("matrix") and not report.get("additional_matches"):
         revisions = report["matrix"]["revisions"]
         title += f" · {revisions['baseline'][:7]} → {revisions['candidate'][:7]}"
     fig.suptitle(title, fontsize=17)
@@ -279,8 +282,8 @@ def main():
         "--league", type=Path, default=Path("benchmarks/elo-pools.json")
     )
     args = parser.parse_args()
-    if bool(args.matches) == bool(args.matrix):
-        parser.error("Supply match directories or --matrix, exclusively")
+    if not (args.matches or args.matrix):
+        parser.error("Supply match directories, --matrix, or both")
     coverage = json.loads(args.cases.read_text())
     if args.matrix:
         from strength_matrix_report import verify_matrix
@@ -291,6 +294,16 @@ def main():
         for pool, error in metadata["failures"].items():
             for row in report["pools"][pool]:
                 row.update(run_error=error, supported_gain=False, plan_complete=False)
+        if args.matches:
+            report["additional_matches"] = len(args.matches)
+            for pool, rows in collect(args.matches, coverage)["pools"].items():
+                published = report["pools"].setdefault(pool, [])
+                if {row["match_sha256"] for row in published}.intersection(
+                    row["match_sha256"] for row in rows
+                ):
+                    raise ValueError("Duplicate match import")
+                published.extend(rows)
+            completed += args.matches
     else:
         directories = completed = args.matches
         report = collect(directories, coverage)

@@ -84,6 +84,123 @@
           ],
           "rating_component": "06b246f82b6ef07a",
           "rating_status": "provisional"
+        },
+        "de585f930663f202": {
+          "binary_sha256": "12d1394cd14aab70a4995ed4f5185f084140306b392abe21b585be8730ef4774",
+          "settings": {
+            "depth": 32,
+            "nodes": 50000000,
+            "time_ms": 250
+          },
+          "rating": 973.9641112763413,
+          "games": 8,
+          "wdl": [
+            2,
+            1,
+            5
+          ],
+          "provisional": true,
+          "revisions": [
+            "e9e2dc6"
+          ],
+          "rating_component": "278eea13e57490d0",
+          "rating_status": "provisional"
+        },
+        "278eea13e57490d0": {
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "settings": {
+            "depth": 32,
+            "nodes": 50000000,
+            "time_ms": 250
+          },
+          "rating": 1026.0358887236587,
+          "games": 8,
+          "wdl": [
+            5,
+            1,
+            2
+          ],
+          "provisional": true,
+          "revisions": [
+            "a86fa7e"
+          ],
+          "rating_component": "278eea13e57490d0",
+          "rating_status": "provisional"
+        },
+        "a9d22c882d2f3e0b": {
+          "binary_sha256": "75f1871d28a10fbed286548d44e28cc515af03c335b5b89ab27887c5b212f6ce",
+          "settings": {
+            "depth": 32,
+            "nodes": 1000000,
+            "time_ms": 250
+          },
+          "rating": 899.2410198734777,
+          "games": 12,
+          "wdl": [
+            0,
+            0,
+            12
+          ],
+          "provisional": true,
+          "revisions": [
+            "b07f0a4"
+          ],
+          "rating_component": "874fdee2ed5305d4",
+          "rating_status": "provisional"
+        },
+        "874fdee2ed5305d4": {
+          "binary_sha256": "44fd9aef81974a623f8c87a47f86295f6414df1631398809b73c063753dc0669",
+          "settings": {
+            "depth": 32,
+            "nodes": 1000000,
+            "time_ms": 250
+          },
+          "rating": 1020.0,
+          "games": 2,
+          "wdl": [
+            2,
+            0,
+            0
+          ],
+          "provisional": true,
+          "rating_component": "874fdee2ed5305d4",
+          "rating_status": "provisional"
+        },
+        "8859ecfc2db830de": {
+          "binary_sha256": "5282045365e6a7c30ebf4e9148e8a93072832a7c1e6b009e533357c4da61e334",
+          "settings": {
+            "depth": 32,
+            "nodes": 1000000,
+            "time_ms": 250
+          },
+          "rating": 1035.558703892602,
+          "games": 4,
+          "wdl": [
+            4,
+            0,
+            0
+          ],
+          "provisional": true,
+          "rating_component": "874fdee2ed5305d4",
+          "rating_status": "provisional"
+        },
+        "fb19e2530f337435": {
+          "binary_sha256": "93e0f60bdc04d732718a767afa6735f56006c25391cce1652ed2e4bcc31133ca",
+          "settings": {
+            "depth": 32,
+            "nodes": 1000000,
+            "time_ms": 250
+          },
+          "rating": 1045.2002762339205,
+          "games": 6,
+          "wdl": [
+            6,
+            0,
+            0
+          ],
+          "provisional": true,
+          "rating_component": "874fdee2ed5305d4",
+          "rating_status": "provisional"
         }
       },
       "matches": [
@@ -151,6 +268,170 @@
               "point": 58.5,
               "low": -347.6,
               "high": 519.0
+            },
+            "method": "fixed-N conservative paired KL/Chernoff bound; independent pair assumption"
+          }
+        },
+        {
+          "source": "target/monumla-bench/engine-dec/chess-pilot",
+          "match_sha256": "bfd801a8e9a20680867e203257568bf1ae16368baaaea7600fc9b6987b98148d",
+          "candidate": "278eea13e57490d0",
+          "baseline": "de585f930663f202",
+          "accepted_pairs": 4,
+          "excluded_pairs": 0,
+          "comparison": {
+            "wdl": [
+              5,
+              1,
+              2
+            ],
+            "paired_wdl": [
+              5,
+              1,
+              2
+            ],
+            "unpaired_finished_games": 0,
+            "unfinished_games": 0,
+            "complete_pairs": 4,
+            "excluded_pairs": 0,
+            "pentanomial": [
+              0,
+              1,
+              1,
+              0,
+              2
+            ],
+            "score_interval_95": [
+              0.11181480012998918,
+              0.9927191191413962
+            ],
+            "delta_elo": {
+              "point": 137.0,
+              "low": -360.0,
+              "high": 853.9
+            },
+            "method": "fixed-N conservative paired KL/Chernoff bound; independent pair assumption"
+          }
+        },
+        {
+          "source": "target/monumla-bench/chess-throughput-dec/shared-identity-pilot",
+          "match_sha256": "47fd85025c218cd5463aa9cedcdbb7b38426dd5ab7efc710b61c1841ebf5cfdb",
+          "candidate": "874fdee2ed5305d4",
+          "baseline": "a9d22c882d2f3e0b",
+          "accepted_pairs": 1,
+          "excluded_pairs": 2,
+          "comparison": {
+            "wdl": [
+              4,
+              0,
+              0
+            ],
+            "paired_wdl": [
+              2,
+              0,
+              0
+            ],
+            "unpaired_finished_games": 2,
+            "unfinished_games": 2,
+            "complete_pairs": 1,
+            "excluded_pairs": 2,
+            "pentanomial": [
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "score_interval_95": [
+              0.024999999999999994,
+              1.0
+            ],
+            "delta_elo": {
+              "point": "+inf",
+              "low": -636.4,
+              "high": "+inf"
+            },
+            "method": "fixed-N conservative paired KL/Chernoff bound; independent pair assumption"
+          }
+        },
+        {
+          "source": "target/monumla-bench/chess-throughput-dec/shared-player-stores-pilot",
+          "match_sha256": "07f09dc245f71d8767eeca8d3945458466beca4948df6109eb41fe8d22dd1437",
+          "candidate": "8859ecfc2db830de",
+          "baseline": "a9d22c882d2f3e0b",
+          "accepted_pairs": 2,
+          "excluded_pairs": 1,
+          "comparison": {
+            "wdl": [
+              5,
+              0,
+              0
+            ],
+            "paired_wdl": [
+              4,
+              0,
+              0
+            ],
+            "unpaired_finished_games": 1,
+            "unfinished_games": 1,
+            "complete_pairs": 2,
+            "excluded_pairs": 1,
+            "pentanomial": [
+              0,
+              0,
+              0,
+              0,
+              2
+            ],
+            "score_interval_95": [
+              0.15811388300841894,
+              1.0
+            ],
+            "delta_elo": {
+              "point": "+inf",
+              "low": -290.5,
+              "high": "+inf"
+            },
+            "method": "fixed-N conservative paired KL/Chernoff bound; independent pair assumption"
+          }
+        },
+        {
+          "source": "target/monumla-bench/chess-throughput-dec/shared-history-view-pilot",
+          "match_sha256": "56ce23818af6993f64e4c0fbb126de77c08f37225d7e8285a3c1cd84ce75936c",
+          "candidate": "fb19e2530f337435",
+          "baseline": "a9d22c882d2f3e0b",
+          "accepted_pairs": 3,
+          "excluded_pairs": 1,
+          "comparison": {
+            "wdl": [
+              7,
+              0,
+              0
+            ],
+            "paired_wdl": [
+              6,
+              0,
+              0
+            ],
+            "unpaired_finished_games": 1,
+            "unfinished_games": 1,
+            "complete_pairs": 3,
+            "excluded_pairs": 1,
+            "pentanomial": [
+              0,
+              0,
+              0,
+              0,
+              3
+            ],
+            "score_interval_95": [
+              0.2924017738212866,
+              1.0
+            ],
+            "delta_elo": {
+              "point": "+inf",
+              "low": -153.5,
+              "high": "+inf"
             },
             "method": "fixed-N conservative paired KL/Chernoff bound; independent pair assumption"
           }
