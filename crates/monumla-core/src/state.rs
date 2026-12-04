@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
     ops::{Deref, DerefMut},
-    sync::{Arc, OnceLock},
+    sync::{Arc, OnceLock, Weak},
 };
 
 pub type EntityData = StateMap;
@@ -115,9 +115,42 @@ struct StateSnapshot {
     digest: OnceLock<u128>,
     #[serde(skip)]
     entity_digest: OnceLock<u128>,
+    // Set only for snapshots that pass the canonical placement check.
+    #[serde(skip)]
+    validated: OnceLock<Validation>,
+    #[serde(skip)]
+    edits: Option<EntityEdits>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Validation {
+    entity_maps_reflexive: bool,
+}
+
+#[derive(Clone, Debug)]
+struct EntityEdits {
+    parent: Weak<StateSnapshot>,
+    ids: [EntityId; 4],
+    len: usize,
 }
 
 impl StateSnapshot {
+    fn record_entity_edit(&mut self, id: EntityId) {
+        let Some(edits) = &mut self.edits else {
+            return;
+        };
+        let Err(index) = edits.ids[..edits.len].binary_search(&id) else {
+            return;
+        };
+        if edits.len == edits.ids.len() {
+            self.edits = None;
+            return;
+        }
+        edits.ids.copy_within(index..edits.len, index + 1);
+        edits.ids[index] = id;
+        edits.len += 1;
+    }
+
     fn entity_entry_digest(id: EntityId, entity: &EntityState) -> u128 {
         crate::fingerprint::semantic_fingerprint(&(
             id,
@@ -143,6 +176,7 @@ impl StateSnapshot {
         id: EntityId,
         update: impl FnOnce(&mut GameStateData) -> T,
     ) -> T {
+        self.record_entity_edit(id);
         let entry_digest = |data: &GameStateData| {
             data.entities
                 .get(&id)
@@ -164,6 +198,7 @@ impl StateSnapshot {
         id: EntityId,
         update: impl FnOnce(&mut Board, &mut EntityState) -> T,
     ) -> Result<T, CoreError> {
+        self.record_entity_edit(id);
         let entity = self
             .data
             .entities
@@ -200,6 +235,8 @@ impl DerefMut for GameState {
     fn deref_mut(&mut self) -> &mut GameStateData {
         let snapshot = self.snapshot_mut();
         snapshot.entity_digest.take();
+        snapshot.validated.take();
+        snapshot.edits = None;
         &mut snapshot.data
     }
 }
@@ -228,9 +265,32 @@ impl GameState {
     }
 
     fn snapshot_mut(&mut self) -> &mut StateSnapshot {
+        let shared = Arc::strong_count(&self.0) > 1;
+        // An unchanged entity with NaN metadata can still compare unequal.
+        // Only a reflexive parent supports a delta limited to edited entries.
+        let edits = (shared
+            && self
+                .0
+                .validated
+                .get()
+                .is_some_and(|validation| validation.entity_maps_reflexive))
+        .then(|| EntityEdits {
+            parent: Arc::downgrade(&self.0),
+            ids: [EntityId::new(0); 4],
+            len: 0,
+        });
         let snapshot = Arc::make_mut(&mut self.0);
+        if shared {
+            snapshot.edits = edits;
+        }
         snapshot.digest.take();
         snapshot
+    }
+
+    pub(crate) fn entity_edits_since(&self, before: &Self) -> Option<&[EntityId]> {
+        let edits = self.0.edits.as_ref()?;
+        // The weak reference holds the parent's address, even after it drops.
+        (edits.parent.as_ptr() == Arc::as_ptr(&before.0)).then_some(&edits.ids[..edits.len])
     }
 
     pub fn ruleset_state_mut(&mut self) -> &mut RulesetState {
@@ -252,6 +312,8 @@ impl GameState {
             },
             digest: OnceLock::new(),
             entity_digest: OnceLock::new(),
+            validated: OnceLock::new(),
+            edits: None,
         }))
     }
 
@@ -282,7 +344,11 @@ impl GameState {
         }
         self.ensure_player(entity.owner)?;
         self.ensure_player(entity.controller)?;
-        self.snapshot_mut().update_entity(entity.id, |data| {
+        let snapshot = self.snapshot_mut();
+        if let Some(validation) = snapshot.validated.get_mut() {
+            validation.entity_maps_reflexive &= entity.state.is_reflexive();
+        }
+        snapshot.update_entity(entity.id, |data| {
             data.board.place(entity.position, entity.id)?;
             data.entities.insert(entity.id, entity);
             Ok(())
@@ -312,8 +378,28 @@ impl GameState {
         id: EntityId,
         edit: impl FnOnce(&mut EntityState) -> T,
     ) -> Result<T, CoreError> {
-        self.snapshot_mut()
-            .update_existing_entity(id, |_, entity| edit(entity))
+        let snapshot = self.snapshot_mut();
+        snapshot.validated.take();
+        snapshot.update_existing_entity(id, |_, entity| edit(entity))
+    }
+
+    /// Edits an entity's metadata while preserving its placement and ownership.
+    pub fn edit_entity_state<T>(
+        &mut self,
+        id: EntityId,
+        edit: impl FnOnce(EntityTypeId, &mut EntityData) -> T,
+    ) -> Result<T, CoreError> {
+        let snapshot = self.snapshot_mut();
+        let validation = snapshot.validated.take();
+        let (result, reflexive) = snapshot.update_existing_entity(id, |_, entity| {
+            let result = edit(entity.entity_type, &mut entity.state);
+            (result, entity.state.is_reflexive())
+        })?;
+        if let Some(mut validation) = validation {
+            validation.entity_maps_reflexive &= reflexive;
+            snapshot.validated = OnceLock::from(validation);
+        }
+        Ok(result)
     }
 
     pub fn move_entity(&mut self, id: EntityId, to: Position) -> Result<(), CoreError> {
@@ -363,6 +449,7 @@ impl GameState {
         let from = self.entity(id)?.position;
         let snapshot = self.snapshot_mut();
         snapshot.entity_digest.take();
+        snapshot.edits = None;
         snapshot.data.board.clear_cached_digest();
         let removed = removed
             .map(|entity| self.remove_entity(entity))
@@ -383,7 +470,8 @@ impl GameState {
 
     pub fn set_owner(&mut self, entity: EntityId, owner: PlayerId) -> Result<(), CoreError> {
         self.ensure_player(owner)?;
-        self.edit_entity(entity, |state| state.owner = owner)
+        self.snapshot_mut()
+            .update_existing_entity(entity, |_, state| state.owner = owner)
     }
 
     pub fn set_controller(
@@ -392,7 +480,8 @@ impl GameState {
         controller: PlayerId,
     ) -> Result<(), CoreError> {
         self.ensure_player(controller)?;
-        self.edit_entity(entity, |state| state.controller = controller)
+        self.snapshot_mut()
+            .update_existing_entity(entity, |_, state| state.controller = controller)
     }
 
     pub fn set_active_players(&mut self, players: Vec<PlayerId>) -> Result<(), CoreError> {
@@ -408,6 +497,9 @@ impl GameState {
     }
 
     pub fn validate(&self) -> Result<(), CoreError> {
+        if self.0.validated.get().is_some() {
+            return Ok(());
+        }
         self.board.validate_storage()?;
 
         for player in self.players.values() {
@@ -427,8 +519,10 @@ impl GameState {
         }
 
         let mut ids_match = true;
+        let mut entity_maps_reflexive = true;
         for (id, entity) in &self.entities {
             ids_match &= *id == entity.id;
+            entity_maps_reflexive &= entity.state.is_reflexive();
             self.ensure_player(entity.owner)?;
             if entity.controller != entity.owner {
                 self.ensure_player(entity.controller)?;
@@ -447,6 +541,9 @@ impl GameState {
         // Every stored ID already occupies its declared square. When the
         // counts agree, those distinct squares exhaust the occupied cells.
         if ids_match && self.board.occupied_count() == self.entities.len() {
+            let _ = self.0.validated.set(Validation {
+                entity_maps_reflexive,
+            });
             return Ok(());
         }
 
@@ -498,6 +595,91 @@ impl GameState {
 #[cfg(test)]
 mod snapshot_tests {
     use super::*;
+    use crate::{StateChange, StateDelta};
+
+    #[test]
+    fn raw_edits_and_noncanonical_placements_get_revalidated() {
+        let player = PlayerId::new(1);
+        let id = EntityId::new(1);
+        let alias = EntityId::new(2);
+        let from = Position::new(0, 0);
+        let to = Position::new(1, 0);
+        let mut state = GameState::new(2, 1).unwrap();
+        state.add_player(PlayerState::new(player)).unwrap();
+        state
+            .add_entity(EntityState::new(id, EntityTypeId::new(1), player, from))
+            .unwrap();
+        state.validate().unwrap();
+        assert!(state.0.validated.get().is_some());
+
+        let mut moved = state.clone();
+        moved.move_entity(id, to).unwrap();
+        assert!(moved.0.validated.get().is_some());
+        moved.entity_mut(id).unwrap().position = from;
+        assert!(moved.validate().is_err());
+
+        let aliased = state.entity(id).unwrap().clone();
+        state.entities.insert(alias, aliased);
+        state.validate().unwrap();
+        assert!(state.0.validated.get().is_none());
+        state.move_entity(alias, to).unwrap();
+        assert!(state.validate().is_err());
+    }
+
+    #[test]
+    fn tracked_edits_match_full_entity_comparison() {
+        let player = PlayerId::new(1);
+        let piece = EntityTypeId::new(1);
+        let mut before = GameState::new(4, 1).unwrap();
+        before.add_player(PlayerState::new(player)).unwrap();
+        let mover = EntityId::new(3);
+        let removed = EntityId::new(5);
+        let added = EntityId::new(1);
+        before
+            .add_entity(EntityState::new(mover, piece, player, Position::new(0, 0)))
+            .unwrap();
+        before
+            .add_entity(EntityState::new(
+                removed,
+                piece,
+                player,
+                Position::new(1, 0),
+            ))
+            .unwrap();
+        before.validate().unwrap();
+
+        let mut after = before.clone();
+        after.remove_entity(removed).unwrap();
+        after.move_entity(mover, Position::new(1, 0)).unwrap();
+        after
+            .edit_entity_state(mover, |_, data| data.insert_static("moved", true))
+            .unwrap();
+        after
+            .add_entity(EntityState::new(added, piece, player, Position::new(0, 0)))
+            .unwrap();
+        assert_eq!(
+            after.entity_edits_since(&before),
+            Some([added, mover, removed].as_slice())
+        );
+        let tracked = StateDelta::between(&before, &after);
+        after.deref_mut();
+        assert!(after.entity_edits_since(&before).is_none());
+        assert_eq!(tracked, StateDelta::between(&before, &after));
+
+        after
+            .edit_entity_state(mover, |_, data| data.insert_static("value", f64::NAN))
+            .unwrap();
+        after.validate().unwrap();
+        let mut next = after.clone();
+        next.move_entity(added, Position::new(2, 0)).unwrap();
+        assert!(next.entity_edits_since(&after).is_none());
+        assert!(StateDelta::between(&after, &next)
+            .changes
+            .iter()
+            .any(|change| {
+                matches!(change, StateChange::EntityStateChanged { entity, .. } if *entity == mover)
+            }));
+    }
 
     #[test]
     fn move_inspection_restores_geometry_after_visitor_error() {
@@ -613,6 +795,8 @@ mod snapshot_tests {
                 data: GameStateData::clone(state),
                 digest: OnceLock::new(),
                 entity_digest: OnceLock::new(),
+                validated: OnceLock::new(),
+                edits: None,
             }));
             assert_eq!(state.semantic_digest(), cold.semantic_digest());
         }

@@ -1,7 +1,7 @@
 use crate::{ChessError, ChessSide};
 use monumla_core::{
     ChoiceInput, ChoiceSpec, EntityId, EntityPresentation, EntityRule, EntityRuleContext,
-    EntityState, EntityTypeId, GameState, History, Position, RuleError,
+    EntityState, EntityTypeId, GameState, History, Position, RuleError, StateMap,
 };
 use serde::{Deserialize, Serialize};
 
@@ -27,10 +27,14 @@ pub(crate) fn has_moved(entity: &EntityState) -> bool {
 }
 
 pub(crate) fn set_has_moved(entity: &mut EntityState, moved: bool) {
-    if tracks_has_moved(entity.entity_type) {
-        entity.state.insert(HAS_MOVED_STATE, moved);
+    set_moved_metadata(entity.entity_type, &mut entity.state, moved);
+}
+
+pub(crate) fn set_moved_metadata(entity_type: EntityTypeId, state: &mut StateMap, moved: bool) {
+    if tracks_has_moved(entity_type) {
+        state.insert_static(HAS_MOVED_STATE, moved);
     } else {
-        entity.state.remove(HAS_MOVED_STATE);
+        state.remove(HAS_MOVED_STATE);
     }
 }
 

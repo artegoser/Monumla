@@ -1,6 +1,6 @@
 use crate::{
     attack_masks::{bit_at, AttackMasks},
-    piece::{has_moved, set_has_moved},
+    piece::{has_moved, set_has_moved, set_moved_metadata},
     pieces::king::castling_moves,
     Bishop, ChessError, ChessMoveKind, ChessPieceContext, ChessPieceRule, ChessSide, King, Knight,
     Pawn, PseudoMove, Queen, Rook, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK,
@@ -744,12 +744,14 @@ impl ChessRules {
             ChessMoveKind::Castle { rook, rook_to } => {
                 state.move_entity(movement.actor, movement.to)?;
                 state.move_entity(rook, rook_to)?;
-                state.edit_entity(rook, |entity| set_has_moved(entity, true))?;
+                state.edit_entity_state(rook, |kind, data| set_moved_metadata(kind, data, true))?;
             }
         }
 
         if (actor_type == KING || actor_type == ROOK) && !has_moved(state.entity(movement.actor)?) {
-            state.edit_entity(movement.actor, |entity| set_has_moved(entity, true))?;
+            state.edit_entity_state(movement.actor, |kind, data| {
+                set_moved_metadata(kind, data, true)
+            })?;
         }
         Ok(())
     }

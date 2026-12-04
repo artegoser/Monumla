@@ -105,56 +105,31 @@ impl StateDelta {
     pub fn between(before: &GameState, after: &GameState) -> Self {
         let mut changes = Vec::new();
 
-        for (id, old) in &before.entities {
-            let Some(new) = after.entities.get(id) else {
-                changes.push(StateChange::EntityRemoved {
-                    entity: old.clone(),
-                });
-                continue;
-            };
-
-            if old.position != new.position {
-                changes.push(StateChange::EntityMoved {
-                    entity: *id,
-                    from: old.position,
-                    to: new.position,
-                });
+        if let Some(ids) = after.entity_edits_since(before) {
+            for &id in ids {
+                if let Some(old) = before.entities.get(&id) {
+                    compare_entity(&mut changes, id, old, after.entities.get(&id));
+                }
             }
-            if old.entity_type != new.entity_type {
-                changes.push(StateChange::EntityTypeChanged {
-                    entity: *id,
-                    from: old.entity_type,
-                    to: new.entity_type,
-                });
+            for &id in ids {
+                if !before.entities.contains_key(&id) {
+                    if let Some(entity) = after.entities.get(&id) {
+                        changes.push(StateChange::EntityAdded {
+                            entity: entity.clone(),
+                        });
+                    }
+                }
             }
-            if old.owner != new.owner {
-                changes.push(StateChange::EntityOwnerChanged {
-                    entity: *id,
-                    from: old.owner,
-                    to: new.owner,
-                });
+        } else {
+            for (&id, old) in &before.entities {
+                compare_entity(&mut changes, id, old, after.entities.get(&id));
             }
-            if old.controller != new.controller {
-                changes.push(StateChange::EntityControllerChanged {
-                    entity: *id,
-                    from: old.controller,
-                    to: new.controller,
-                });
-            }
-            if old.state != new.state {
-                changes.push(StateChange::EntityStateChanged {
-                    entity: *id,
-                    before: old.state.clone(),
-                    after: new.state.clone(),
-                });
-            }
-        }
-
-        for (id, entity) in &after.entities {
-            if !before.entities.contains_key(id) {
-                changes.push(StateChange::EntityAdded {
-                    entity: entity.clone(),
-                });
+            for (id, entity) in &after.entities {
+                if !before.entities.contains_key(id) {
+                    changes.push(StateChange::EntityAdded {
+                        entity: entity.clone(),
+                    });
+                }
             }
         }
 
@@ -220,6 +195,56 @@ impl StateDelta {
 
     pub fn is_empty(&self) -> bool {
         self.changes.is_empty()
+    }
+}
+
+fn compare_entity(
+    changes: &mut Vec<StateChange>,
+    id: EntityId,
+    old: &EntityState,
+    new: Option<&EntityState>,
+) {
+    let Some(new) = new else {
+        changes.push(StateChange::EntityRemoved {
+            entity: old.clone(),
+        });
+        return;
+    };
+
+    if old.position != new.position {
+        changes.push(StateChange::EntityMoved {
+            entity: id,
+            from: old.position,
+            to: new.position,
+        });
+    }
+    if old.entity_type != new.entity_type {
+        changes.push(StateChange::EntityTypeChanged {
+            entity: id,
+            from: old.entity_type,
+            to: new.entity_type,
+        });
+    }
+    if old.owner != new.owner {
+        changes.push(StateChange::EntityOwnerChanged {
+            entity: id,
+            from: old.owner,
+            to: new.owner,
+        });
+    }
+    if old.controller != new.controller {
+        changes.push(StateChange::EntityControllerChanged {
+            entity: id,
+            from: old.controller,
+            to: new.controller,
+        });
+    }
+    if old.state != new.state {
+        changes.push(StateChange::EntityStateChanged {
+            entity: id,
+            before: old.state.clone(),
+            after: new.state.clone(),
+        });
     }
 }
 
@@ -292,7 +317,7 @@ impl Transaction {
     }
 
     pub fn ruleset_state_mut(&mut self) -> &mut RulesetState {
-        &mut self.working.ruleset_state
+        self.working.ruleset_state_mut()
     }
 
     pub fn turn_state_mut(&mut self) -> &mut TurnState {
