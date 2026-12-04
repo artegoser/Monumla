@@ -382,8 +382,7 @@ impl ChessRules {
         history: &History,
     ) -> Result<usize, ChessError> {
         let last = previous_chess_record(history);
-        let target = if let Some(record) = last.filter(|turn| std::ptr::eq(&**state, &*turn.after))
-        {
+        let target = if let Some(record) = last.filter(|turn| state.shares_snapshot(&turn.after)) {
             self.recorded_key(record)?
         } else {
             Arc::new(self.position_key(state, history)?)

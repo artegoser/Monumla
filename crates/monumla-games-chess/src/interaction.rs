@@ -4,7 +4,10 @@ use monumla_core::{
     InteractionError, InteractionFlow, InteractionRules, RuleContext, StateMap, TurnSession,
 };
 
-use std::{cell::RefCell, collections::BTreeMap};
+use std::{
+    cell::{Ref, RefCell},
+    collections::BTreeMap,
+};
 
 #[derive(Default)]
 struct InteractionCache {
@@ -88,21 +91,31 @@ impl ChessInteractionRules {
         &self,
         turn: &TurnSession,
         entity: EntityId,
-    ) -> Result<Vec<PseudoMove>, InteractionError> {
+    ) -> Result<Ref<'_, [PseudoMove]>, InteractionError> {
         self.refresh_cache(&turn.working);
-        if let Some(moves) = self.cache.borrow().moves.get(&entity) {
-            return Ok(moves.clone());
+        if let Ok(moves) = Ref::filter_map(self.cache.borrow(), |cache| {
+            cache.moves.get(&entity).map(Vec::as_slice)
+        }) {
+            return Ok(moves);
         }
         let moves = self
             .rules
             .legal_moves_with_history(&turn.working, self.history.as_ref(), entity)
             .map_err(Self::rule_error)?;
-        self.cache.borrow_mut().moves.insert(entity, moves.clone());
-        Ok(moves)
+        self.cache.borrow_mut().moves.insert(entity, moves);
+        Ok(Ref::map(self.cache.borrow(), |cache| {
+            cache.moves[&entity].as_slice()
+        }))
     }
 
     fn refresh_cache(&self, state: &monumla_core::GameState) {
-        if self.cache.borrow().state.as_ref() != Some(state) {
+        if !self
+            .cache
+            .borrow()
+            .state
+            .as_ref()
+            .is_some_and(|cached| cached.shares_snapshot(state) || cached == state)
+        {
             **self.cache.borrow_mut() = InteractionCache {
                 state: Some(state.clone()),
                 ..Default::default()
@@ -134,7 +147,8 @@ impl ChessInteractionRules {
         target: monumla_core::Position,
     ) -> Result<PseudoMove, InteractionError> {
         self.legal_moves(turn, actor)?
-            .into_iter()
+            .iter()
+            .copied()
             .find(|movement| movement.to == target)
             .ok_or_else(|| {
                 InteractionError::RuleViolation("selected destination is not legal".into())
@@ -189,7 +203,7 @@ impl InteractionRules for ChessInteractionRules {
                 // one destination per legal move before any promotion input.
                 summary.count += 1 + moves.len();
             }
-            for movement in moves {
+            for movement in moves.iter() {
                 let promotion = entity.entity_type == crate::PAWN
                     && movement.to.y == side.opponent().home_rank();
                 let tactical = movement.capture.is_some() || promotion;
@@ -251,7 +265,7 @@ impl InteractionRules for ChessInteractionRules {
         {
             let legal_moves = self.legal_moves(turn, entity.id)?;
             let mut destinations = Vec::new();
-            for movement in legal_moves {
+            for &movement in legal_moves.iter() {
                 let local_continuations = self
                     .rules
                     .piece_move_choices(&turn.working, self.history.as_ref(), movement)

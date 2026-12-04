@@ -137,6 +137,12 @@ impl DerefMut for GameState {
 }
 
 impl GameState {
+    /// True when two handles point to the same immutable snapshot.
+    #[inline]
+    pub fn shares_snapshot(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     /// Memoized content identity. Every mutable projection invalidates the cache.
     pub fn semantic_digest(&self) -> u128 {
         *self
