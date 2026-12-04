@@ -105,12 +105,21 @@ struct PositionPieceKey {
     owner: PlayerId,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct PositionKey {
     pieces: Vec<PositionPieceKey>,
     side_to_move: PlayerId,
     castling_rights: u8,
     en_passant_targets: Vec<Position>,
+}
+
+impl PartialEq for PositionKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.side_to_move == other.side_to_move
+            && self.castling_rights == other.castling_rights
+            && self.en_passant_targets == other.en_passant_targets
+            && self.pieces == other.pieces
+    }
 }
 
 #[derive(Default)]

@@ -2,6 +2,7 @@ use crate::{
     CoreError, EntityId, EntityState, GameState, PlayerId, PresentationCue, StateDelta, StateMap,
     Transaction,
 };
+use foldhash::fast::RandomState;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -49,7 +50,7 @@ pub struct TurnRecord {
 /// A bounded cache of facts derived solely from an immutable committed turn.
 /// Branches share `Arc<TurnRecord>` values, so they can reuse the same facts.
 pub struct TurnMemo<T> {
-    entries: Mutex<HashMap<usize, TurnMemoEntry<T>>>,
+    entries: Mutex<HashMap<usize, TurnMemoEntry<T>, RandomState>>,
 }
 
 struct TurnMemoEntry<T> {

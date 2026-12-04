@@ -11,7 +11,7 @@ use monumla_core::{
 use serde::{Deserialize, Serialize};
 use std::{
     cell::{Cell, OnceCell},
-    collections::{hash_map::DefaultHasher, HashMap, HashSet},
+    collections::{hash_map::DefaultHasher, BTreeMap, HashMap, HashSet},
     hash::{Hash, Hasher},
     rc::Rc,
     sync::{Arc, Mutex},
@@ -112,7 +112,7 @@ pub struct RuntimeDomain {
     interactions: Mutex<HashMap<u128, Rc<PreparedInteraction>>>,
     outcomes: Mutex<HashMap<u128, Option<GameOutcome>>>,
     cache: Mutex<HashMap<u128, Vec<RuntimeAction>>>,
-    weights: Mutex<HashMap<EntityFeatures, i32>>,
+    weights: Mutex<BTreeMap<EntityFeatures, i32>>,
     pub information_memory:
         std::cell::RefCell<crate::InformationMemory<RuntimeAction, GameTimeline>>,
 }
@@ -127,7 +127,7 @@ impl RuntimeDomain {
             interactions: Mutex::new(HashMap::new()),
             outcomes: Mutex::new(HashMap::new()),
             cache: Mutex::new(HashMap::new()),
-            weights: Mutex::new(HashMap::new()),
+            weights: Mutex::new(BTreeMap::new()),
             information_memory: std::cell::RefCell::new(crate::InformationMemory::new()),
         }
     }
