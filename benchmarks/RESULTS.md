@@ -459,3 +459,36 @@ belonged to Stockfish in game 24, which Monumla won by checkmate. A draw
 claim by an intended move was available on each of those three turns.
 The frozen binaries, games, and audit are under
 `target/monumla-bench/chess-publish-dec/variation-checkpoint/`.
+
+## Shared ordinary action lists (2026-12-05)
+
+`c3a5640` borrows prepared interactions when reading choices and shares the
+ordinary legal-action list with interior search nodes. Those nodes sort
+indices, keeping rule order for ties. All 30 native and WASM cases preserved
+search work and results. All 262 release tests, three slow chess perft tests,
+and shared-search Clippy checks passed. [Comparison](performance.png) ·
+[Complete matrix](latest-matrix.json)
+
+The 30,000-node rook ending went from **129.2 to 125.6 ms** versus `893e1c4`,
+with non-overlapping observed ranges. Callgrind instruction references fell
+from **1.034 to 1.004 billion** with the same score, principal variation,
+and 4,608 transposition hits. The other three fixed-work chess positions
+had overlapping ranges. Native Battleship setup was 2.0% slower in the
+full matrix. A 15-repeat recheck reduced that difference to 0.4%, with
+overlapping ranges.
+
+The six-position same-core suite reached **12.26–25.51%** of Stockfish 19.
+The rook ending measured **211,459 NPS** versus **1,724,893 NPS**. The
+queenside ratio fell to **14.93%** in that run. A separate set of seven
+alternating one-second searches on the same position gave nearly identical
+medians and overlapping ranges for the two Monumla builds. Both runs are
+retained. [Throughput history](chess-throughput.png) ·
+[Checkpoint data](chess-throughput.json)
+
+Four fixed-budget games against `893e1c4` finished by checkmate. The two
+builds replayed and agreed on every move, and each color-swapped pair
+repeated the same searched moves. The match checks play and legality.
+The calibrated Elo still comes from the 48-game `893e1c4` match. Raw
+measurements are under
+`target/monumla-bench/chess-publish-dec/shared-action-list-checkpoint/`
+and `target/monumla-bench/chess-throughput-dec/shared-order-by-index-*`.
