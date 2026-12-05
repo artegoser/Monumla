@@ -492,3 +492,38 @@ The calibrated Elo still comes from the 48-game `893e1c4` match. Raw
 measurements are under
 `target/monumla-bench/chess-publish-dec/shared-action-list-checkpoint/`
 and `target/monumla-bench/chess-throughput-dec/shared-order-by-index-*`.
+
+## Incremental control and fingerprint hashing (2026-12-05)
+
+`857db76` updates the shared control score using the core's tracked entity
+edits when the parent score can be reused. It falls back to a full sum when
+the tracking, teams, board dimensions, or weights require it. `9f54749`
+batches writes to the public fingerprint and computes both internal hash
+streams in one pass. Compatibility tests preserved the fingerprint values.
+
+Compared with `c3a5640`, the combined build preserved all four 30,000-node
+chess results and all three 10,000-node checks at 80, 160, and 240 game
+plies. All those timing ranges overlapped. The rook ending's median moved
+from 130.0 to 127.0 ms, and Callgrind instruction references fell from
+**1.004 billion to 976.7 million** with the same score, principal variation,
+depth, and 4,608 transposition hits.
+
+All 30 native and WASM matrix cases preserved the work and results. Native
+central knights and WASM Battleship damaged improved by 2.9% and 6.0% in
+throughput with non-overlapping ranges versus `c3a5640`. Both rechecks
+against the last accepted binaries in the timing journal had overlapping
+ranges. [Comparison](performance.png) · [Complete matrix](latest-matrix.json)
+
+The evaluator checkpoint reached **12.24–26.98%** of Stockfish 19 in the
+six-position suite. The combined build reached **12.32–28.51%** with
+**217,824 NPS** in the rook ending. The benchmark requires 50% in every
+position. [Throughput history](chess-throughput.png) ·
+[Checkpoint data](chess-throughput.json)
+
+Both builds agreed on every move replay in four fixed-budget chess games,
+and all four games ended by checkmate. All 264 release tests and three
+slow perft cases passed. The published Elo remains the 48-game `893e1c4`
+estimate. Raw results are under
+`target/monumla-bench/chess-publish-dec/control-hash-checkpoint/` and
+`target/monumla-bench/chess-throughput-dec/shared-incremental-control-*`
+and `shared-batched-hash-*`.
