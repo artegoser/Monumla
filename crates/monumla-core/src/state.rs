@@ -311,7 +311,9 @@ impl GameState {
         snapshot
     }
 
-    pub(crate) fn entity_edits_since(&self, before: &Self) -> Option<&[EntityId]> {
+    /// Returns every possibly edited entity when this snapshot tracks changes
+    /// from `before`. An absent list requires comparing the complete stores.
+    pub fn entity_edits_since(&self, before: &Self) -> Option<&[EntityId]> {
         let edits = self.0.edits.as_ref()?;
         // The weak reference holds the parent's address, even after it drops.
         (edits.parent.as_ptr() == Arc::as_ptr(&before.0)).then_some(&edits.ids[..edits.len])

@@ -119,6 +119,7 @@ pub struct RuntimeDomain {
     outcomes: RefCell<HashMap<u128, Option<GameOutcome>, RandomState>>,
     cache: RefCell<HashMap<u128, Rc<Vec<RuntimeAction>>, RandomState>>,
     weights: RefCell<BTreeMap<EntityFeatures, i32>>,
+    parent_control: RefCell<HashMap<(u128, PlayerId), i32, RandomState>>,
     pub information_memory:
         std::cell::RefCell<crate::InformationMemory<RuntimeAction, GameTimeline>>,
 }
@@ -135,6 +136,7 @@ impl RuntimeDomain {
             outcomes: RefCell::default(),
             cache: RefCell::default(),
             weights: RefCell::default(),
+            parent_control: RefCell::default(),
             information_memory: std::cell::RefCell::new(crate::InformationMemory::new()),
         }
     }
