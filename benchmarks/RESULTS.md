@@ -676,3 +676,46 @@ all **4,977 positions** and **18 draw-claim opportunities**. The calibrated
 **1643.7 Elo** estimate comes from the earlier `893e1c4` reference run.
 Raw results are under `target/monumla-bench/chess-publish-dec/king-safety-checkpoint/`
 and `target/monumla-bench/chess-throughput-dec/shared-king-safety-final-*`.
+
+## Share timeline branches and prefilter intended draw claims (2026-12-05)
+
+`c169200` commits each simulated turn on a branch that shares the parent
+history. It avoids copying the redo stack and materialized history view.
+The fork uses the same commit validation as an ordinary turn. Against
+`3a57271`, all nine fixed-node chess checks preserved their work and results.
+The rook ending used **6.5% less median time**, with overlapping ranges.
+
+`14614d2` checks whether the board occupancy after a quiet non-pawn move
+occurred twice before projecting a threefold claim. Every surviving move
+still goes through the full ordinary position-key check. The filter keeps
+ordinary projection for captures, pawn moves, special moves, and positions
+outside the fast path's validation conditions.
+
+At 10,000 nodes, the 160-ply archive prefix went from **381.4 to 183.1 ms**
+and the 240-ply prefix from **294.5 to 152.6 ms**, with non-overlapping
+observed ranges and identical answers. The 160-ply profile projected
+**13,961** moves, down from **79,106**, and used **1,556.5 million**
+Callgrind instruction references, down from **3,326.4 million**. The six
+30,000-node searches and the 80-ply prefix also preserved work and results.
+Four other archived prefixes preserved work and results with overlapping
+timing ranges.
+
+All 30 native and WASM matrix cases preserved work and results, with
+overlapping timing ranges. The native Go 19×19 midgame benchmark had a
+slower median in the main matrix. A same-work recheck on CPU 6 measured
+**1.4% less median time**, also with overlapping ranges.
+[Comparison](performance.png)
+
+The six one-second same-core comparisons reached **14.61–35.99%** of
+Stockfish 19. The rook ending measured **250,609 NPS** versus **1,714,772
+NPS** for Stockfish. [Throughput history](chess-throughput.png) ·
+[Checkpoint data](chess-throughput.json)
+
+All 273 release tests, three slow perft cases, and seven frozen-WASM audit
+checks passed. Both builds agreed on every move replay in four fixed-budget
+games, all ending by checkmate. Replaying the archived rating match
+reproduced **4,977 positions** and **18 draw-claim opportunities**. The
+calibrated **1643.7 Elo** estimate comes from the earlier `893e1c4` reference
+run. Raw results are under
+`target/monumla-bench/chess-publish-dec/repetition-projection-checkpoint/`
+and `target/monumla-bench/chess-throughput-dec/shared-{fork-turn,repetition-projection}-*`.
