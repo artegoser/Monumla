@@ -52,17 +52,6 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
     ) -> Result<Line<D::Action>, Abort<D::Error>> {
         self.tick(ply)?;
         self.statistics.quiescence_nodes += 1;
-        if let Some(score) = self
-            .domain
-            .terminal_score_at_ply(position, self.perspective, ply)?
-        {
-            return Ok(Line {
-                score,
-                actions: Vec::new(),
-                terminal: true,
-                proven: true,
-            });
-        }
         let quiet_key = self
             .domain
             .position_key(position)
@@ -84,6 +73,17 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
                     proven: entry.proven,
                 });
             }
+        }
+        if let Some(score) = self
+            .domain
+            .terminal_score_at_ply(position, self.perspective, ply)?
+        {
+            return Ok(Line {
+                score,
+                actions: Vec::new(),
+                terminal: true,
+                proven: true,
+            });
         }
         let original_alpha = alpha;
         let original_beta = beta;

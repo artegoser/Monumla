@@ -56,7 +56,8 @@ pub trait SearchDomain {
     ) -> Result<Self::Position, Self::Error>;
 
     /// Must include every rule-relevant fact: turn, draw counters, repetition
-    /// context, and other history dependencies. None safely disables caching.
+    /// context, and other history dependencies. A cache hit can skip rule
+    /// queries, including the terminal check. None disables caching.
     fn position_key(&self, _position: &Self::Position) -> Option<u128> {
         None
     }

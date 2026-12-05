@@ -94,6 +94,40 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
             return self.quiet(position, self.options.quiescence_depth, ply, alpha, beta);
         }
         self.tick(ply)?;
+        let key = if ply == 0 && (!self.excluded_root.is_empty() || self.allowed_root.is_some()) {
+            None
+        } else {
+            self.domain.position_key(position)
+        };
+        let cached = key.and_then(|key| self.memory.table.get(key));
+        if let Some(entry) = cached {
+            self.statistics.transposition_hits += 1;
+            if entry.proven || entry.depth >= depth {
+                let score = self.domain.score_from_cache(entry.score, ply);
+                let usable = match entry.bound {
+                    Bound::Exact => true,
+                    Bound::Lower => score >= beta,
+                    Bound::Upper => score <= alpha,
+                };
+                if usable {
+                    let line = Line {
+                        score,
+                        actions: entry.line.clone(),
+                        terminal: false,
+                        proven: entry.proven,
+                    };
+                    if ply == 0 {
+                        let bound = match entry.bound {
+                            Bound::Exact => ScoreBound::Exact,
+                            Bound::Lower => ScoreBound::Lower,
+                            Bound::Upper => ScoreBound::Upper,
+                        };
+                        self.root_result(depth, 0, 0, &line, bound);
+                    }
+                    return Ok(line);
+                }
+            }
+        }
         if let Some(score) = self
             .domain
             .terminal_score_at_ply(position, self.perspective, ply)?
@@ -104,50 +138,6 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
                 terminal: true,
                 proven: true,
             });
-        }
-        let key = if ply == 0 && (!self.excluded_root.is_empty() || self.allowed_root.is_some()) {
-            None
-        } else {
-            self.domain.position_key(position)
-        };
-        let cached = key.and_then(|key| self.memory.table.get(key)).cloned();
-        if let Some(entry) = &cached {
-            self.statistics.transposition_hits += 1;
-            if entry.proven || entry.depth >= depth {
-                let score = self.domain.score_from_cache(entry.score, ply);
-                let usable = match entry.bound {
-                    Bound::Exact => true,
-                    Bound::Lower => score >= beta,
-                    Bound::Upper => score <= alpha,
-                };
-                if usable {
-                    if ply == 0 {
-                        let bound = match entry.bound {
-                            Bound::Exact => ScoreBound::Exact,
-                            Bound::Lower => ScoreBound::Lower,
-                            Bound::Upper => ScoreBound::Upper,
-                        };
-                        self.root_result(
-                            depth,
-                            0,
-                            0,
-                            &Line {
-                                score,
-                                actions: entry.line.clone(),
-                                terminal: false,
-                                proven: entry.proven,
-                            },
-                            bound,
-                        );
-                    }
-                    return Ok(Line {
-                        score,
-                        actions: entry.line.clone(),
-                        terminal: false,
-                        proven: entry.proven,
-                    });
-                }
-            }
         }
         let role = self.domain.role(position, self.perspective)?;
         let original_alpha = alpha;
@@ -206,7 +196,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
                 position,
                 &mut actions,
                 preferred.first(),
-                cached.as_ref().and_then(|e| e.line.first()),
+                cached.and_then(|e| e.line.first()),
                 ply,
             );
             (
