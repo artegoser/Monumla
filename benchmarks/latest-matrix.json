@@ -1,17 +1,17 @@
 {
   "schema": 1,
-  "measured_at": "2026-12-05T12:04:29.230685+00:00",
+  "measured_at": "2026-12-05T12:25:28.891276+00:00",
   "revisions": {
-    "baseline": "9f54749a9a3bab1362c481ba69436b6f62cf0fd3",
-    "candidate": "ee6ea8742fcdf50627f6dac5a6e466cef31c858f"
+    "baseline": "61bc33d77cb9eca8b2d072400bfc0b687addeaef",
+    "candidate": "286b22f0a5c12a676779d672dc5ecd08ff91fcf7"
   },
   "native_binary_sha256": {
-    "baseline": "a751a77fb9fffebf0dd3a702ecbb2d308fef059ac5f2733231813562454cf293",
-    "candidate": "54be330b3b01982be18db6b9485799ed4c41e31cf921493152b1ad0f4bc7c7b3"
+    "baseline": "15e6c14f22d5b064c201ba386f0c863eb795cc176ff8416483cca82b65285f58",
+    "candidate": "21109994cba674f7ae4a1c8254c5fd1d5b98d6de2df73d8afa6d113ad539ae24"
   },
   "wasm_binary_sha256": {
-    "baseline": "7f7eea28d7cdbcf6844c062218d0075fc67de07b33e7151d1198c3c5db835f20",
-    "candidate": "8f3025040232ae79afd57bb6e2292cd082c575f6f8aa79136660e788f545039d"
+    "baseline": "a3b98680a14991312fb7b946ba8176b712af0c01610902f433f3181d0ceb75a3",
+    "candidate": "dfface7cc27c912a4887f8345f9f9202f478c3783118a85cf58a34a91dfda0fe"
   },
   "node": "24.13.1",
   "cpu": "AMD Ryzen 7 5800X 8-Core Processor",
@@ -31,16 +31,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 18.10955200016906,
-        "min_ms": 17.969301999983145,
-        "max_ms": 20.67732899922703
+        "median_ms": 16.821653000079095,
+        "min_ms": 16.376793000745238,
+        "max_ms": 24.510953999197227
       },
       "candidate": {
-        "median_ms": 16.570597999816528,
-        "min_ms": 16.43714999954682,
-        "max_ms": 19.441704998826026
+        "median_ms": 16.462012999909348,
+        "min_ms": 16.351973001292208,
+        "max_ms": 24.106074999508564
       },
-      "speedup": 1.0928725686525962,
+      "speedup": 1.0218466599541458,
       "verified_gain": false
     },
     {
@@ -54,17 +54,17 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 15.471394999622134,
-        "min_ms": 15.358234999439446,
-        "max_ms": 15.608863999659661
+        "median_ms": 14.377762001458905,
+        "min_ms": 14.31761300045764,
+        "max_ms": 14.705412999319378
       },
       "candidate": {
-        "median_ms": 14.602208000724204,
-        "min_ms": 14.471689000856713,
-        "max_ms": 14.731539000422345
+        "median_ms": 14.286772999184905,
+        "min_ms": 14.006081999468734,
+        "max_ms": 14.471852999122348
       },
-      "speedup": 1.05952435404665,
-      "verified_gain": true
+      "speedup": 1.0063687581708753,
+      "verified_gain": false
     },
     {
       "runtime": "native",
@@ -77,17 +77,17 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 7.8320220000023255,
-        "min_ms": 7.586212999740383,
-        "max_ms": 7.993429999260115
+        "median_ms": 7.067890999678639,
+        "min_ms": 6.932042000698857,
+        "max_ms": 7.201780999821494
       },
       "candidate": {
-        "median_ms": 7.087525000315509,
-        "min_ms": 6.9503459999396,
-        "max_ms": 7.376302999546169
+        "median_ms": 6.797132000428974,
+        "min_ms": 6.757141998605221,
+        "max_ms": 6.942120999156032
       },
-      "speedup": 1.1050432978583744,
-      "verified_gain": true
+      "speedup": 1.0398343005892157,
+      "verified_gain": false
     },
     {
       "runtime": "native",
@@ -99,16 +99,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 26.64016000017,
-        "min_ms": 26.473740999790607,
-        "max_ms": 30.137003001073026
+        "median_ms": 28.118115000324906,
+        "min_ms": 27.968996000709012,
+        "max_ms": 28.958315000636503
       },
       "candidate": {
-        "median_ms": 26.550540000243927,
-        "min_ms": 26.430571000673808,
-        "max_ms": 27.674864999426063
+        "median_ms": 27.85632499944768,
+        "min_ms": 27.69112500027404,
+        "max_ms": 28.022345000863425
       },
-      "speedup": 1.0033754492347517,
+      "speedup": 1.009397865686964,
       "verified_gain": false
     },
     {
@@ -121,16 +121,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 56.629052000062075,
-        "min_ms": 56.225004000225454,
-        "max_ms": 71.35138100056793
+        "median_ms": 58.42206099987379,
+        "min_ms": 57.987539999885485,
+        "max_ms": 61.17144100062433
       },
       "candidate": {
-        "median_ms": 56.191204999777256,
-        "min_ms": 55.994354999711504,
-        "max_ms": 65.76782800038927
+        "median_ms": 58.487750000495,
+        "min_ms": 58.01323100058653,
+        "max_ms": 62.42370200016012
       },
-      "speedup": 1.0077920913119154,
+      "speedup": 0.9988768759163987,
       "verified_gain": false
     },
     {
@@ -143,16 +143,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 45.11966899917752,
-        "min_ms": 44.6498410001368,
-        "max_ms": 45.50839700095821
+        "median_ms": 51.16374899989751,
+        "min_ms": 47.39311900084431,
+        "max_ms": 62.76171100034844
       },
       "candidate": {
-        "median_ms": 46.44775299857429,
-        "min_ms": 44.968259000597754,
-        "max_ms": 49.180640000486164
+        "median_ms": 52.18199900082254,
+        "min_ms": 47.49686800096242,
+        "max_ms": 57.21946999983629
       },
-      "speedup": 0.9714069268445014,
+      "speedup": 0.980486565857529,
       "verified_gain": false
     },
     {
@@ -165,16 +165,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 1001.0730869998952,
-        "min_ms": 993.2879049993062,
-        "max_ms": 1066.6986260002886
+        "median_ms": 1138.2109670012142,
+        "min_ms": 1109.4423619997542,
+        "max_ms": 1239.7392859984393
       },
       "candidate": {
-        "median_ms": 1025.504926999929,
-        "min_ms": 999.7043729999859,
-        "max_ms": 1068.3819980004046
+        "median_ms": 1115.3705830001854,
+        "min_ms": 1088.7172189995908,
+        "max_ms": 1471.2946979998378
       },
-      "speedup": 0.9761757946190389,
+      "speedup": 1.0204778432828947,
       "verified_gain": false
     },
     {
@@ -188,16 +188,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 1094.7910380000394,
-        "min_ms": 1079.7365630005515,
-        "max_ms": 1204.7783510006411
+        "median_ms": 1389.2804839997552,
+        "min_ms": 1338.882633999674,
+        "max_ms": 1497.7413830001751
       },
       "candidate": {
-        "median_ms": 1099.4190419987717,
-        "min_ms": 1081.4689679991716,
-        "max_ms": 1201.6432809996331
+        "median_ms": 1372.5957900005596,
+        "min_ms": 1336.5836339999078,
+        "max_ms": 1583.2563790008862
       },
-      "speedup": 0.9957905004170944,
+      "speedup": 1.0121555771340291,
       "verified_gain": false
     },
     {
@@ -210,16 +210,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 19.81422999961069,
-        "min_ms": 19.451878000836587,
-        "max_ms": 20.09037000061653
+        "median_ms": 20.385653999255737,
+        "min_ms": 20.1036340004066,
+        "max_ms": 20.665604000896565
       },
       "candidate": {
-        "median_ms": 20.115780000196537,
-        "min_ms": 19.65810900037468,
-        "max_ms": 20.82933299971046
+        "median_ms": 20.483383999817306,
+        "min_ms": 20.353972999146208,
+        "max_ms": 21.27577399915026
       },
-      "speedup": 0.9850092812417465,
+      "speedup": 0.9952288156799463,
       "verified_gain": false
     },
     {
@@ -233,16 +233,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 88.5255680004775,
-        "min_ms": 85.97575000021607,
-        "max_ms": 96.64013200017507
+        "median_ms": 97.3306779997074,
+        "min_ms": 93.70968700022786,
+        "max_ms": 99.61967800154525
       },
       "candidate": {
-        "median_ms": 90.86271399974066,
-        "min_ms": 88.04594600042037,
-        "max_ms": 94.50339599970903
+        "median_ms": 97.18881800108647,
+        "min_ms": 92.48503699927824,
+        "max_ms": 101.39944900038245
       },
-      "speedup": 0.9742782721714671,
+      "speedup": 1.0014596329242254,
       "verified_gain": false
     },
     {
@@ -256,16 +256,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 107.77687600057106,
-        "min_ms": 105.78547899967816,
-        "max_ms": 109.59892099890567
+        "median_ms": 121.96543299978657,
+        "min_ms": 118.611810999937,
+        "max_ms": 135.03680500070914
       },
       "candidate": {
-        "median_ms": 107.73002600035397,
-        "min_ms": 106.17328099942824,
-        "max_ms": 109.72807100006321
+        "median_ms": 119.76149200017971,
+        "min_ms": 115.06553099934536,
+        "max_ms": 122.4571319999086
       },
-      "speedup": 1.0004348834021162,
+      "speedup": 1.0184027516925354,
       "verified_gain": false
     },
     {
@@ -278,16 +278,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 1.2117539990867954,
-        "min_ms": 1.1892940001416719,
-        "max_ms": 1.2709040001936955
+        "median_ms": 1.9608100010373164,
+        "min_ms": 1.7574700013938127,
+        "max_ms": 2.279550000821473
       },
       "candidate": {
-        "median_ms": 1.2235639987920877,
-        "min_ms": 1.1990630009677261,
-        "max_ms": 1.3196840009186417
+        "median_ms": 1.9866009988618316,
+        "min_ms": 1.8768909994832939,
+        "max_ms": 2.0671999991463963
       },
-      "speedup": 0.9903478692434958,
+      "speedup": 0.9870175249890182,
       "verified_gain": false
     },
     {
@@ -300,16 +300,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 67.17170299998543,
-        "min_ms": 66.59600099919771,
-        "max_ms": 68.0825260005804
+        "median_ms": 74.37378299982811,
+        "min_ms": 71.87762300054601,
+        "max_ms": 87.40544600004796
       },
       "candidate": {
-        "median_ms": 67.60992399904353,
-        "min_ms": 66.84277200110955,
-        "max_ms": 69.77600999925926
+        "median_ms": 72.26476399955573,
+        "min_ms": 70.53779300076712,
+        "max_ms": 103.59189900009369
       },
-      "speedup": 0.9935183923729258,
+      "speedup": 1.0291846106393616,
       "verified_gain": false
     },
     {
@@ -322,16 +322,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 15.86651799880201,
-        "min_ms": 15.814087999387993,
-        "max_ms": 15.94412800113787
+        "median_ms": 16.7267830001947,
+        "min_ms": 16.452572999696713,
+        "max_ms": 17.67263399960939
       },
       "candidate": {
-        "median_ms": 15.748426998470677,
-        "min_ms": 15.677678000429296,
-        "max_ms": 15.995487998225144
+        "median_ms": 16.764992999014794,
+        "min_ms": 16.544283000257565,
+        "max_ms": 16.95928300068772
       },
-      "speedup": 1.0074985901984244,
+      "speedup": 0.9977208461212994,
       "verified_gain": false
     },
     {
@@ -344,16 +344,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 46.647211000163225,
-        "min_ms": 46.160649000739795,
-        "max_ms": 46.74344100021699
+        "median_ms": 49.13971899986791,
+        "min_ms": 48.87501800112659,
+        "max_ms": 50.969908999832114
       },
       "candidate": {
-        "median_ms": 46.652221000840655,
-        "min_ms": 46.52792100023362,
-        "max_ms": 48.17992499920365
+        "median_ms": 49.37527900074201,
+        "min_ms": 48.82560899932287,
+        "max_ms": 50.21248900084174
       },
-      "speedup": 0.9998926095999301,
+      "speedup": 0.995229191497418,
       "verified_gain": false
     },
     {
@@ -367,16 +367,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 32.44077800000014,
-        "min_ms": 31.018612999999732,
-        "max_ms": 38.117625999999746
+        "median_ms": 29.78526499999998,
+        "min_ms": 28.409074999999575,
+        "max_ms": 42.90454700000009
       },
       "candidate": {
-        "median_ms": 29.88334999999961,
-        "min_ms": 28.187814999999773,
-        "max_ms": 34.11769299999969
+        "median_ms": 28.70960500000001,
+        "min_ms": 27.444934999999987,
+        "max_ms": 40.53933700000016
       },
-      "speedup": 1.0855803649858722,
+      "speedup": 1.0374669034979747,
       "verified_gain": false
     },
     {
@@ -390,16 +390,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 25.121336000000156,
-        "min_ms": 25.00726500000019,
-        "max_ms": 27.1435019999999
+        "median_ms": 24.780963999999585,
+        "min_ms": 23.933115000000726,
+        "max_ms": 27.09608600000047
       },
       "candidate": {
-        "median_ms": 23.64831200000026,
-        "min_ms": 23.459411000000728,
-        "max_ms": 25.261626000000433
+        "median_ms": 24.190184000000045,
+        "min_ms": 23.131515000000036,
+        "max_ms": 26.83453499999996
       },
-      "speedup": 1.0622887587071703,
+      "speedup": 1.024422302864647,
       "verified_gain": false
     },
     {
@@ -413,16 +413,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 13.66939099999945,
-        "min_ms": 13.205380999999761,
-        "max_ms": 14.207643000001553
+        "median_ms": 12.74825299999975,
+        "min_ms": 12.58186299999943,
+        "max_ms": 13.925521999999546
       },
       "candidate": {
-        "median_ms": 12.324516999999105,
-        "min_ms": 12.060005999999703,
-        "max_ms": 13.242299999999886
+        "median_ms": 12.66877199999908,
+        "min_ms": 12.279341999999815,
+        "max_ms": 15.627373000001171
       },
-      "speedup": 1.1091218422596556,
+      "speedup": 1.006273773022411,
       "verified_gain": false
     },
     {
@@ -435,16 +435,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 41.31874500000049,
-        "min_ms": 40.299081999999544,
-        "max_ms": 41.81037699999979
+        "median_ms": 42.67338799999925,
+        "min_ms": 42.14777800000047,
+        "max_ms": 76.80513400000018
       },
       "candidate": {
-        "median_ms": 40.97837400000026,
-        "min_ms": 40.26423199999954,
-        "max_ms": 41.296934999998484
+        "median_ms": 42.76934799999981,
+        "min_ms": 41.79689700000017,
+        "max_ms": 45.116587999998956
       },
-      "speedup": 1.0083061128779836,
+      "speedup": 0.9977563370851349,
       "verified_gain": false
     },
     {
@@ -457,16 +457,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 85.28253799999948,
-        "min_ms": 84.586276,
-        "max_ms": 93.74722399999882
+        "median_ms": 89.99882699999944,
+        "min_ms": 87.20145599999887,
+        "max_ms": 96.81875700000091
       },
       "candidate": {
-        "median_ms": 85.50743800000055,
-        "min_ms": 84.63503499999933,
-        "max_ms": 87.24135399999977
+        "median_ms": 88.71360599999934,
+        "min_ms": 86.97484599999916,
+        "max_ms": 91.3067170000013
       },
-      "speedup": 0.9973698194535887,
+      "speedup": 1.0144873042360616,
       "verified_gain": false
     },
     {
@@ -479,16 +479,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 61.18107500000042,
-        "min_ms": 60.1603720000021,
-        "max_ms": 62.66867000000275
+        "median_ms": 65.00808200000029,
+        "min_ms": 63.41074099999969,
+        "max_ms": 66.9257319999997
       },
       "candidate": {
-        "median_ms": 59.8026600000012,
-        "min_ms": 59.15363900000011,
-        "max_ms": 61.26496499999848
+        "median_ms": 64.3623320000006,
+        "min_ms": 63.518050999999105,
+        "max_ms": 65.31727200000023
       },
-      "speedup": 1.0230493927861937,
+      "speedup": 1.010033042308033,
       "verified_gain": false
     },
     {
@@ -501,16 +501,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 1415.137996999998,
-        "min_ms": 1385.8802370000049,
-        "max_ms": 1496.463552000001
+        "median_ms": 1533.5865300000005,
+        "min_ms": 1480.1444499999998,
+        "max_ms": 1660.6549620000005
       },
       "candidate": {
-        "median_ms": 1397.7338739999977,
-        "min_ms": 1373.8423610000027,
-        "max_ms": 1435.2366669999974
+        "median_ms": 1589.4578200000033,
+        "min_ms": 1472.278078999996,
+        "max_ms": 1653.9500509999998
       },
-      "speedup": 1.0124516714688996,
+      "speedup": 0.9648488375740586,
       "verified_gain": false
     },
     {
@@ -524,16 +524,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 1579.8787140000059,
-        "min_ms": 1530.8123360000027,
-        "max_ms": 2264.0821409999917
+        "median_ms": 1712.1107429999975,
+        "min_ms": 1633.3076580000052,
+        "max_ms": 1857.5110690000001
       },
       "candidate": {
-        "median_ms": 1576.0828230000043,
-        "min_ms": 1542.0663600000116,
-        "max_ms": 1692.0315039999987
+        "median_ms": 1716.8108429999993,
+        "min_ms": 1623.1932360000064,
+        "max_ms": 1811.149271000002
       },
-      "speedup": 1.0024084337095789,
+      "speedup": 0.9972623075983207,
       "verified_gain": false
     },
     {
@@ -546,17 +546,17 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 28.031354000006104,
-        "min_ms": 27.932505000004312,
-        "max_ms": 28.407015999997384
+        "median_ms": 29.3273060000065,
+        "min_ms": 29.144525999989128,
+        "max_ms": 30.628234999996494
       },
       "candidate": {
-        "median_ms": 27.654182999991463,
-        "min_ms": 27.442343000002438,
-        "max_ms": 27.816174000006868
+        "median_ms": 29.929925999997067,
+        "min_ms": 29.523354999997537,
+        "max_ms": 30.747006000005058
       },
-      "speedup": 1.0136388408225532,
-      "verified_gain": true
+      "speedup": 0.9798656368214668,
+      "verified_gain": false
     },
     {
       "runtime": "wasm",
@@ -569,16 +569,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 109.86255199999141,
-        "min_ms": 106.52451099999598,
-        "max_ms": 261.13197899999795
+        "median_ms": 115.38790200000221,
+        "min_ms": 112.35514099999273,
+        "max_ms": 129.08121299999766
       },
       "candidate": {
-        "median_ms": 109.69190099999832,
-        "min_ms": 105.84685000000172,
-        "max_ms": 266.18033500001184
+        "median_ms": 111.92948000000615,
+        "min_ms": 107.25846900000761,
+        "max_ms": 117.41642100000172
       },
-      "speedup": 1.0015557301718483,
+      "speedup": 1.030898222702329,
       "verified_gain": false
     },
     {
@@ -592,16 +592,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 150.106214000014,
-        "min_ms": 138.32386800000677,
-        "max_ms": 192.92701299999317
+        "median_ms": 137.10137499999837,
+        "min_ms": 133.7236450000055,
+        "max_ms": 203.61054799999692
       },
       "candidate": {
-        "median_ms": 149.29820199999085,
-        "min_ms": 139.37121100000513,
-        "max_ms": 228.45284000001266
+        "median_ms": 137.75662500000908,
+        "min_ms": 133.8450840000005,
+        "max_ms": 160.60763899999438
       },
-      "speedup": 1.0054120678561367,
+      "speedup": 0.9952434229568947,
       "verified_gain": false
     },
     {
@@ -614,16 +614,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 1.9382360000017798,
-        "min_ms": 1.79109499999322,
-        "max_ms": 3.2495300000009593
+        "median_ms": 1.9605700000101933,
+        "min_ms": 1.8425809999898775,
+        "max_ms": 2.119620000012219
       },
       "candidate": {
-        "median_ms": 1.8711750000074971,
-        "min_ms": 1.78592499998922,
-        "max_ms": 3.1373599999933504
+        "median_ms": 2.0675699999992503,
+        "min_ms": 1.9617600000055972,
+        "max_ms": 2.6704200000094716
       },
-      "speedup": 1.0358389781789592,
+      "speedup": 0.9482484269025495,
       "verified_gain": false
     },
     {
@@ -636,16 +636,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 78.65394700001343,
-        "min_ms": 74.95242600000347,
-        "max_ms": 139.1629810000013
+        "median_ms": 76.18582400000014,
+        "min_ms": 74.6426339999889,
+        "max_ms": 79.72838399998727
       },
       "candidate": {
-        "median_ms": 76.81812199999695,
-        "min_ms": 74.1604640000005,
-        "max_ms": 174.79220799999894
+        "median_ms": 75.77852300000086,
+        "min_ms": 74.4833040000085,
+        "max_ms": 82.91333600001235
       },
-      "speedup": 1.0238983322192718,
+      "speedup": 1.0053748870243786,
       "verified_gain": false
     },
     {
@@ -658,16 +658,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 20.972492999993847,
-        "min_ms": 20.739593000005698,
-        "max_ms": 21.27016499999445
+        "median_ms": 20.789743999994243,
+        "min_ms": 20.499674000006053,
+        "max_ms": 20.897603999997955
       },
       "candidate": {
-        "median_ms": 21.112123999992036,
-        "min_ms": 20.650242999996408,
-        "max_ms": 29.188798000002862
+        "median_ms": 20.793793999997433,
+        "min_ms": 20.523253999999724,
+        "max_ms": 21.1570839999913
       },
-      "speedup": 0.9933862173224143,
+      "speedup": 0.9998052303488633,
       "verified_gain": false
     },
     {
@@ -680,16 +680,16 @@
       },
       "same_work_and_answer": true,
       "baseline": {
-        "median_ms": 62.41301899999962,
-        "min_ms": 59.68227000000479,
-        "max_ms": 125.36993899999652
+        "median_ms": 58.6625209999911,
+        "min_ms": 58.24889099999564,
+        "max_ms": 59.55650100001367
       },
       "candidate": {
-        "median_ms": 62.430309000003035,
-        "min_ms": 60.556993000005605,
-        "max_ms": 124.08760499999335
+        "median_ms": 58.9788009999902,
+        "min_ms": 58.4312809999974,
+        "max_ms": 59.43231000000378
       },
-      "speedup": 0.9997230511865092,
+      "speedup": 0.9946373952227487,
       "verified_gain": false
     }
   ],
@@ -705,6 +705,6 @@
       "baseline": "release, thin LTO",
       "candidate": "release, thin LTO"
     },
-    "source": "Both baseline binaries match the previous published candidate hashes. The native candidate matched a release rebuild byte for byte, and both runtimes use the same source revision and exported snapshots."
+    "source": "Both baseline binaries match the previous published candidate hashes. The native candidate matched a release rebuild byte for byte, and both runtimes use the same source revision and byte-identical exported snapshots. The WASM compiler label was added from the verified release build commands during publication."
   }
 }

@@ -3170,6 +3170,19 @@
             }
           },
           "relative_throughput": 1.1347054311550808
+        },
+        {
+          "revision": "61bc33d77cb9eca8b2d072400bfc0b687addeaef",
+          "binary_sha256": "15e6c14f22d5b064c201ba386f0c863eb795cc176ff8416483cca82b65285f58",
+          "measured_at": "2026-12-05T12:22:57.346460+00:00",
+          "timings": {
+            "chess-knights": {
+              "median_ms": 14.190943000357947,
+              "min_ms": 14.028252999196411,
+              "max_ms": 14.388902998689446
+            }
+          },
+          "relative_throughput": 1.1954605113234107
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -3345,6 +3358,19 @@
             }
           },
           "relative_throughput": 1.1050432978583744
+        },
+        {
+          "revision": "61bc33d77cb9eca8b2d072400bfc0b687addeaef",
+          "binary_sha256": "15e6c14f22d5b064c201ba386f0c863eb795cc176ff8416483cca82b65285f58",
+          "measured_at": "2026-12-05T12:22:57.346460+00:00",
+          "timings": {
+            "chess-queenside": {
+              "median_ms": 6.999400999120553,
+              "min_ms": 6.9649509987357305,
+              "max_ms": 7.212950999019085
+            }
+          },
+          "relative_throughput": 1.1619689496882384
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -3391,6 +3417,19 @@
             }
           },
           "relative_throughput": 1.0713254432909556
+        },
+        {
+          "revision": "286b22f0a5c12a676779d672dc5ecd08ff91fcf7",
+          "binary_sha256": "dfface7cc27c912a4887f8345f9f9202f478c3783118a85cf58a34a91dfda0fe",
+          "measured_at": "2026-12-05T12:25:29.867445+00:00",
+          "timings": {
+            "chess-knights": {
+              "median_ms": 22.774764999999206,
+              "min_ms": 22.466693999999734,
+              "max_ms": 23.65703399999984
+            }
+          },
+          "relative_throughput": 1.1214399539320186
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"

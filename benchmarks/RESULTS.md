@@ -562,3 +562,74 @@ match and matched the original audit, including all 18 draw-claim
 opportunities. The calibrated rating remains tied to `893e1c4`. Raw results
 are under `target/monumla-bench/chess-publish-dec/repetition-checkpoint/`
 and `target/monumla-bench/chess-throughput-dec/shared-repetition-final-*`.
+
+## Reuse ordinary move data (2026-12-05)
+
+`61bc33d` shares the immutable data for ordinary chess moves with common
+entity IDs across positions. The destination remains in the choice and the
+rules still generate and apply every move through the shared runtime. Large
+entity IDs and special moves use the ordinary map constructor.
+
+Against `ee6ea87`, the three native chess matrix cases used **4.4–5.1% less
+median time** with identical work and results. The knights and queenside
+timing ranges were non-overlapping. The seven deeper fixed-node cases also
+preserved their work and results. The rook ending used **884.3 million**
+Callgrind instruction references at 30,000 nodes, down from **921.8 million**.
+It preserved 4,608 transposition hits. Wall-clock samples in the deeper
+runs had overlapping ranges.
+
+All 30 native and WASM matrix cases preserved work and results. The timing
+history records the verified native chess gains for knights and queenside.
+The first WASM matrix measured slower Battleship setup and 3×3 tic-tac-toe
+times with non-overlapping ranges. A 25-repeat recheck had overlapping
+ranges and median times within 0.2% on both cases.
+[Timing history](performance-history.png)
+
+The six one-second native searches reached **13.95–33.97%** of Stockfish 19
+on the same core. The rook ending measured **226,995 NPS** versus
+**1,627,458 NPS**. [Throughput history](chess-throughput.png) ·
+[Checkpoint data](chess-throughput.json)
+
+All 268 release tests, three slow perft cases, and seven frozen-WASM audit
+checks passed. Both builds agreed on every move replay in four fixed-budget
+games, all ending by checkmate. The frozen WASM build reproduced all 4,977
+positions and 18 claim opportunities from the archived rating match. The
+calibrated Elo comes from the earlier 48-game `893e1c4` run. Raw results are
+under `target/monumla-bench/chess-publish-dec/move-data-checkpoint/` and
+`target/monumla-bench/chess-throughput-dec/shared-ordinary-move-data-*`.
+
+## Hash shared choice data (2026-12-05)
+
+`286b22f` builds ordering keys in the shared runtime from each choice kind and
+the cached content fingerprint of its data. It includes the number and order
+of choices, so replayed inputs and directly issued choices use the same key
+when they contain equal data.
+
+Against `61bc33d`, the 30,000-node rook ending went from **117.1 to 112.0
+ms** median and from **884.3 to 851.8 million** Callgrind instruction
+references. Compared directly against `ee6ea87`, the two changes together
+used **7.4–9.8% less median time** across four 30,000-node chess fixtures,
+with non-overlapping observed ranges for Italian and central knights. The
+three archived prefixes at 80, 160, and 240 plies used **1.3–3.3% less median
+time** with overlapping ranges. All seven preserved work and results.
+
+All 30 native and WASM matrix cases preserved work and results. Timing
+ranges overlapped in the direct comparison with `61bc33d`. Against
+`ee6ea87`, WASM central knights used **4.5% less median time** with a
+non-overlapping range, which is recorded in the timing history. The
+25-repeat WASM rechecks against `ee6ea87` had overlapping ranges for
+Battleship setup and 3×3 tic-tac-toe. [Comparison](performance.png) ·
+[Timing history](performance-history.png)
+
+The six one-second native searches reached **15.38–34.62%** of Stockfish 19
+on the same core. The rook ending measured **218,876 NPS** versus
+**1,423,156 NPS** and remains the furthest from the 50% target. Both engines
+reported lower rook-ending NPS than at the preceding checkpoint.
+[Throughput history](chess-throughput.png) · [Checkpoint data](chess-throughput.json)
+
+All 268 release tests, three slow perft cases, and seven frozen-WASM audit
+checks passed. Both builds agreed on every move replay in four more
+fixed-budget games, all ending by checkmate. The calibrated estimate of
+**1643.7 Elo** comes from the earlier 48-game `893e1c4` reference run.
+Raw results are under `target/monumla-bench/chess-publish-dec/choice-digest-checkpoint/`
+and `target/monumla-bench/chess-throughput-dec/shared-choice-data-digests-*`.
