@@ -396,9 +396,7 @@ impl SearchDomain for RuntimeDomain {
         action: &RuntimeAction,
     ) -> Result<GameTimeline, Self::Error> {
         let turn = self.action_turn(position, action)?;
-        let mut child = position.clone();
-        child.commit_turn(turn)?;
-        Ok(child)
+        Ok(position.fork_with_turn(turn)?)
     }
     fn position_key(&self, position: &GameTimeline) -> Option<u128> {
         self.search_identity

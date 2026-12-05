@@ -251,9 +251,18 @@ impl History {
                 return Err(CoreError::TurnStateMismatch);
             }
         }
-        let mut next = self.clone();
+        Ok(self.fork_with_record(turn))
+    }
+
+    fn fork_with_record(&self, turn: impl Into<Arc<TurnRecord>>) -> Self {
+        let mut next = Self {
+            last: self.last.clone(),
+            first: self.first.clone(),
+            len: self.len,
+            turns: OnceLock::new(),
+        };
         next.push(turn);
-        Ok(next)
+        next
     }
 
     fn digest(&self) -> u128 {
@@ -496,17 +505,31 @@ impl GameTimeline {
     }
 
     pub fn commit_turn(&mut self, session: TurnSession) -> Result<&TurnRecord, CoreError> {
-        if session.before != self.current {
-            return Err(CoreError::TurnStateMismatch);
-        }
-        session.working.validate()?;
-
-        let record = session.into_record();
+        let record = self.checked_record(session)?;
         self.digest.take();
         self.current = record.after.clone();
         self.redo.clear();
         self.history.push(record);
         Ok(self.history.previous_turn().expect("turn was just pushed"))
+    }
+
+    /// Commits a completed turn on a branch sharing this timeline's prefix.
+    pub fn fork_with_turn(&self, session: TurnSession) -> Result<Self, CoreError> {
+        let record = self.checked_record(session)?;
+        Ok(Self {
+            current: record.after.clone(),
+            history: self.history.fork_with_record(record),
+            redo: Vec::new(),
+            digest: OnceLock::new(),
+        })
+    }
+
+    fn checked_record(&self, session: TurnSession) -> Result<TurnRecord, CoreError> {
+        if session.before != self.current {
+            return Err(CoreError::TurnStateMismatch);
+        }
+        session.working.validate()?;
+        Ok(session.into_record())
     }
 
     pub fn undo(&mut self) -> Option<&GameState> {
@@ -569,6 +592,38 @@ impl std::hash::Hash for GameTimeline {
 #[cfg(test)]
 mod digest_tests {
     use super::*;
+
+    #[test]
+    fn forked_turn_matches_commit_without_inheriting_redo() {
+        let player = PlayerId::new(1);
+        let mut state = GameState::new(1, 1).unwrap();
+        state.add_player(crate::PlayerState::new(player)).unwrap();
+        let mut timeline = GameTimeline::new(state).unwrap();
+        let begin = |timeline: &GameTimeline, name| {
+            let mut turn = timeline.begin_turn(player).unwrap();
+            turn.apply_step(RecordedAction::new(name), |_| Ok(()))
+                .unwrap();
+            turn
+        };
+        timeline.commit_turn(begin(&timeline, "first")).unwrap();
+        timeline.commit_turn(begin(&timeline, "undone")).unwrap();
+        timeline.undo().unwrap();
+        let _ = timeline.history().turns();
+        let _ = timeline.semantic_digest();
+
+        let turn = begin(&timeline, "branch");
+        let fork = timeline.fork_with_turn(turn.clone()).unwrap();
+        let mut expected = timeline.clone();
+        expected.commit_turn(turn).unwrap();
+        assert_eq!(fork, expected);
+        assert_eq!(fork.semantic_digest(), expected.semantic_digest());
+        assert!(Arc::ptr_eq(
+            fork.history().first_turn().unwrap(),
+            timeline.history().first_turn().unwrap()
+        ));
+        assert!(timeline.can_redo());
+        assert!(!fork.can_redo());
+    }
 
     #[test]
     fn turn_memo_reuses_shared_records_across_branches() {
