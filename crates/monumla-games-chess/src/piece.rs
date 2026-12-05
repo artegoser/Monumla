@@ -158,17 +158,17 @@ impl<'a> ChessPieceContext<'a> {
         history: Option<&'a History>,
         entity: EntityId,
     ) -> Result<Self, ChessError> {
-        Ok(Self {
-            state,
-            history,
-            entity: state.entity(entity)?,
-        })
+        Ok(Self::for_entity(state, history, state.entity(entity)?))
     }
 
-    pub(crate) const fn for_entity(state: &'a GameState, entity: &'a EntityState) -> Self {
+    pub(crate) const fn for_entity(
+        state: &'a GameState,
+        history: Option<&'a History>,
+        entity: &'a EntityState,
+    ) -> Self {
         Self {
             state,
-            history: None,
+            history,
             entity,
         }
     }
@@ -292,14 +292,17 @@ pub(crate) fn leaper_moves(
     context: ChessPieceContext<'_>,
     offsets: &[(i16, i16)],
 ) -> Result<Vec<PseudoMove>, ChessError> {
+    let actor = context.entity();
     let mut moves = Vec::new();
     for &(dx, dy) in offsets {
-        let Some(to) = offset(context.state(), context.entity().position, dx, dy) else {
+        let Some(to) = offset(context.state(), actor.position, dx, dy) else {
             continue;
         };
-        if context.can_move_to(to)? {
-            moves.push(context.pseudo_move(to)?);
-        }
+        let capture = match context.entity_at(to)? {
+            Some(other) if other.owner == actor.owner => continue,
+            other => other.map(|entity| entity.id),
+        };
+        moves.push(PseudoMove::new(actor.id, actor.position, to, capture));
     }
     Ok(moves)
 }
@@ -328,15 +331,21 @@ pub(crate) fn ray_moves(
     context: ChessPieceContext<'_>,
     directions: &[(i16, i16)],
 ) -> Result<Vec<PseudoMove>, ChessError> {
+    let actor = context.entity();
     let mut moves = Vec::new();
     for &(dx, dy) in directions {
-        let mut current = context.entity().position;
+        let mut current = actor.position;
         while let Some(to) = offset(context.state(), current, dx, dy) {
             match context.entity_at(to)? {
-                None => moves.push(context.pseudo_move(to)?),
+                None => moves.push(PseudoMove::new(actor.id, actor.position, to, None)),
                 Some(other) => {
-                    if other.owner != context.entity().owner {
-                        moves.push(context.pseudo_move(to)?);
+                    if other.owner != actor.owner {
+                        moves.push(PseudoMove::new(
+                            actor.id,
+                            actor.position,
+                            to,
+                            Some(other.id),
+                        ));
                     }
                     break;
                 }

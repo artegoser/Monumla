@@ -1,4 +1,5 @@
 use crate::{
+    game::KingSafety,
     piece::{
         has_moved, leaper_attacks, leaper_attacks_square, leaper_moves, standard_presentation,
     },
@@ -55,6 +56,7 @@ impl ChessPieceRule for King {
 pub(crate) fn castling_moves(
     rules: &ChessRules,
     context: ChessPieceContext<'_>,
+    safety: Option<&KingSafety>,
 ) -> Result<Vec<PseudoMove>, ChessError> {
     let king = context.entity();
     let side = context.side()?;
@@ -62,9 +64,20 @@ pub(crate) fn castling_moves(
     if has_moved(king) || king.position != Position::new(4, home_rank) {
         return Ok(Vec::new());
     }
-    if rules.in_check(context.state(), side)? {
+    let safety = safety.filter(|assessment| assessment.side == side);
+    let in_check = match safety {
+        Some(assessment) => assessment.in_check,
+        None => rules.in_check(context.state(), side)?,
+    };
+    if in_check {
         return Ok(Vec::new());
     }
+
+    let attacked =
+        |square| match safety.and_then(|assessment| assessment.attacked_by_opponent(square)) {
+            Some(attacked) => Ok(attacked),
+            None => rules.is_square_attacked(context.state(), side.opponent(), square),
+        };
 
     let mut moves = Vec::new();
     for (rook_x, destination_x, rook_to_x, between, transit) in [
@@ -90,9 +103,7 @@ pub(crate) fn castling_moves(
         }
         let transit_square = Position::new(transit, home_rank);
         let destination = Position::new(destination_x, home_rank);
-        if rules.is_square_attacked(context.state(), side.opponent(), transit_square)?
-            || rules.is_square_attacked(context.state(), side.opponent(), destination)?
-        {
+        if attacked(transit_square)? || attacked(destination)? {
             continue;
         }
         moves.push(PseudoMove::castle(
@@ -104,4 +115,32 @@ pub(crate) fn castling_moves(
         ));
     }
     Ok(moves)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn castling_reuses_the_same_king_safety_checks() {
+        let rules = ChessRules::standard();
+        for fen in [
+            "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",
+            "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1",
+            "r3k2r/8/8/1b6/8/8/8/R3K2R w KQkq - 0 1",
+            "4r1k1/8/8/8/8/8/8/R3K2R w KQ - 0 1",
+        ] {
+            let game = rules.from_fen(fen).unwrap();
+            let state = game.timeline.current();
+            let side = rules.side_to_move(state).unwrap();
+            let context = ChessPieceContext::new(state, rules.king(state, side).unwrap()).unwrap();
+            let safety = rules.king_safety(state, side).unwrap();
+            let ordinary = castling_moves(&rules, context, None).unwrap();
+            assert_eq!(
+                castling_moves(&rules, context, Some(&safety)).unwrap(),
+                ordinary,
+                "{fen}"
+            );
+        }
+    }
 }

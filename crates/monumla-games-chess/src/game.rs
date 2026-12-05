@@ -159,6 +159,10 @@ pub(crate) struct KingSafety {
 }
 
 impl KingSafety {
+    pub(crate) fn attacked_by_opponent(&self, square: Position) -> Option<bool> {
+        Some(self.masks.as_ref()?.attacked(self.side.opponent(), square))
+    }
+
     pub(crate) fn move_summary(&self, entity: &EntityState) -> Option<ChoiceSummary> {
         let masks = self.masks.as_ref()?;
         if self.in_check
@@ -334,11 +338,19 @@ impl ChessRules {
         entity: EntityId,
     ) -> Result<Vec<PseudoMove>, ChessError> {
         let context = ChessPieceContext::with_history(state, history, entity)?;
+        self.pseudo_moves_for(context, None)
+    }
+
+    fn pseudo_moves_for(
+        &self,
+        context: ChessPieceContext<'_>,
+        safety: Option<&KingSafety>,
+    ) -> Result<Vec<PseudoMove>, ChessError> {
         let mut moves = self
             .piece_rule(context.entity().entity_type)?
             .pseudo_moves(context)?;
         if context.entity().entity_type == KING {
-            moves.extend(castling_moves(self, context)?);
+            moves.extend(castling_moves(self, context, safety)?);
         }
         Ok(moves)
     }
@@ -377,7 +389,7 @@ impl ChessRules {
             .values()
             .filter(|entity| entity.owner == by_side.player())
         {
-            let context = ChessPieceContext::for_entity(state, entity);
+            let context = ChessPieceContext::for_entity(state, None, entity);
             if self
                 .piece_rule(context.entity().entity_type)?
                 .attacks_square(context, square)?
@@ -397,16 +409,28 @@ impl ChessRules {
         state: &GameState,
         side: ChessSide,
     ) -> Result<KingSafety, ChessError> {
-        let square = state.entity(self.king(state, side)?)?.position;
         let masks = self
             .has_standard_pieces()
             .then(|| AttackMasks::from_state(state))
             .flatten();
-        let in_check = match &masks {
-            Some(masks) => masks.attacked(side.opponent(), square),
-            None => self.is_square_attacked(state, side.opponent(), square)?,
+        let (square, in_check, pins) = match &masks {
+            Some(masks) => {
+                let square = masks.king_square(side)?;
+                (
+                    square,
+                    masks.attacked(side.opponent(), square),
+                    masks.pinned(side, square),
+                )
+            }
+            None => {
+                let square = state.entity(self.king(state, side)?)?.position;
+                (
+                    square,
+                    self.is_square_attacked(state, side.opponent(), square)?,
+                    0,
+                )
+            }
         };
-        let pins = masks.as_ref().map_or(0, |masks| masks.pinned(side, square));
         Ok(KingSafety {
             side,
             square,
@@ -456,7 +480,8 @@ impl ChessRules {
         let actor = state.entity(entity)?;
         let side =
             ChessSide::from_player(actor.owner).ok_or(ChessError::UnknownSide(actor.owner))?;
-        let mut moves = self.pseudo_moves_with_history(state, history, entity)?;
+        let context = ChessPieceContext::for_entity(state, history, actor);
+        let mut moves = self.pseudo_moves_for(context, safety.as_ref())?;
         let standard = self.has_standard_pieces();
         let (fixed_king, normal_moves_safe) =
             if standard && actor.entity_type != KING && !moves.is_empty() {

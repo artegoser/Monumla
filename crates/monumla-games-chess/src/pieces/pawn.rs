@@ -86,18 +86,19 @@ impl ChessPieceRule for Pawn {
     fn pseudo_moves(&self, context: ChessPieceContext<'_>) -> Result<Vec<PseudoMove>, ChessError> {
         ensure_type(context, PAWN)?;
         let side = context.side()?;
-        let from = context.entity().position;
+        let actor = context.entity();
+        let from = actor.position;
         let mut moves = Vec::new();
 
         if let Some(one) = offset(context.state(), from, 0, side.forward()) {
             if context.is_empty(one)? {
-                moves.push(context.pseudo_move(one)?);
+                moves.push(PseudoMove::new(actor.id, from, one, None));
 
                 let on_start = from.y == side.pawn_start_rank();
                 if on_start {
                     if let Some(two) = offset(context.state(), from, 0, side.forward() * 2) {
                         if context.is_empty(two)? {
-                            moves.push(context.pseudo_move(two)?);
+                            moves.push(PseudoMove::new(actor.id, from, two, None));
                         }
                     }
                 }
@@ -108,16 +109,18 @@ impl ChessPieceRule for Pawn {
             let Some(target) = offset(context.state(), from, dx, side.forward()) else {
                 continue;
             };
-            if context.capture_at(target)?.is_some() {
-                moves.push(context.pseudo_move(target)?);
+            if let Some(capture) = context.capture_at(target)? {
+                moves.push(PseudoMove::new(actor.id, from, target, Some(capture)));
             }
         }
 
-        if let Some(previous) = context
-            .history()
-            .and_then(|history| history.previous_turn())
-        {
-            moves.extend(en_passant_moves_from_previous(context, previous)?);
+        if from.y == en_passant_rank(side) {
+            if let Some(previous) = context
+                .history()
+                .and_then(|history| history.previous_turn())
+            {
+                moves.extend(en_passant_moves_from_previous(context, previous)?);
+            }
         }
 
         Ok(moves)

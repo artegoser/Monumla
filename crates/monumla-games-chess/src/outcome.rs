@@ -695,7 +695,7 @@ impl ChessRules {
         for pawn in state.entities.values().filter(|entity| {
             entity.position.y == rank && entity.owner == side.player() && entity.entity_type == PAWN
         }) {
-            let context = ChessPieceContext::for_entity(state, pawn);
+            let context = ChessPieceContext::for_entity(state, None, pawn);
             for movement in en_passant_moves_from_previous(context, previous_turn)? {
                 let mut candidate = state.clone();
                 self.apply_move_unchecked(&mut candidate, &movement)?;

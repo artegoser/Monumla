@@ -1,4 +1,4 @@
-use crate::{pieces, ChessSide, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK};
+use crate::{pieces, ChessError, ChessSide, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK};
 use monumla_core::{ChoiceSummary, EntityState, EntityTypeId, GameState, Grid64, Position, Ray64};
 
 const GRID: Grid64 = match Grid64::new(8, 8) {
@@ -46,6 +46,18 @@ impl AttackMasks {
 
     pub(crate) fn attacked(&self, by: ChessSide, target: Position) -> bool {
         self.attacked_on(by, target, self.occupied, 0)
+    }
+
+    pub(crate) fn king_square(&self, side: ChessSide) -> Result<Position, ChessError> {
+        let kings = self.piece(side, KING);
+        if kings == 0 {
+            return Err(ChessError::MissingKing(side.player()));
+        }
+        if !kings.is_power_of_two() {
+            return Err(ChessError::MultipleKings(side.player()));
+        }
+        let index = kings.trailing_zeros() as u16;
+        Ok(Position::new(index % 8, index / 8))
     }
 
     pub(crate) fn has_king_step(&self, side: ChessSide, from: Position, quiet_only: bool) -> bool {
@@ -211,6 +223,33 @@ mod tests {
     use super::*;
     use crate::{interaction::is_tactical, ChessInteractionRules, ChessMoveKind, ChessRules};
     use monumla_core::{ChoiceKind, EntityId, InteractionRules, StateMap};
+
+    #[test]
+    fn king_square_requires_exactly_one_king_for_the_side() {
+        let mut state = crate::empty_chess_state().unwrap();
+        let side = ChessSide::White;
+        let square = Position::new(4, 0);
+        let find = |state: &GameState| AttackMasks::from_state(state).unwrap().king_square(side);
+        assert_eq!(find(&state), Err(ChessError::MissingKing(side.player())));
+        state
+            .add_entity(EntityState::new(
+                EntityId::new(1),
+                KING,
+                side.player(),
+                square,
+            ))
+            .unwrap();
+        assert_eq!(find(&state), Ok(square));
+        state
+            .add_entity(EntityState::new(
+                EntityId::new(2),
+                KING,
+                side.player(),
+                Position::new(4, 1),
+            ))
+            .unwrap();
+        assert_eq!(find(&state), Err(ChessError::MultipleKings(side.player())));
+    }
 
     #[test]
     fn masked_king_step_witness_agrees_with_ordinary_steps() {
