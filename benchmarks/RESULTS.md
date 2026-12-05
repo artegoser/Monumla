@@ -527,3 +527,38 @@ estimate. Raw results are under
 `target/monumla-bench/chess-publish-dec/control-hash-checkpoint/` and
 `target/monumla-bench/chess-throughput-dec/shared-incremental-control-*`
 and `shared-batched-hash-*`.
+
+## Repetition occupancy prefilter (2026-12-05)
+
+`ee6ea87` uses the core's cached occupancy mask to reject impossible chess
+repetition matches. Possible matches still compare the complete rule key,
+including side, piece types and owners, castling rights, and effective en
+passant. The capture identity queries the required en passant rights
+directly. The occupancy cache also retains the occupied count for larger
+boards through the shared board API.
+
+Against `9f54749`, all four 30,000-node chess comparisons preserved their
+work and results and used **7.2–8.2% less median time**, with non-overlapping
+observed ranges. The rook ending went from **122.7 to 113.2 ms** and from
+**976.7 to 921.8 million** Callgrind instruction references. It preserved
+4,608 transposition hits. The 10,000-node checks at 80, 160, and 240 plies
+of the same archived game preserved their work and used **6.7%, 26.2%, and
+25.7% less median time**, respectively, with non-overlapping ranges.
+
+The six-position same-core suite reached **13.21–33.55%** of Stockfish 19.
+The rook ending measured **229,553 NPS** versus **1,737,091 NPS**. The
+initial position reached **274,089 NPS**. The 50% target remains open.
+[Throughput history](chess-throughput.png) · [Checkpoint data](chess-throughput.json)
+
+All 30 native and WASM cases preserved work and results. Three matrix gains
+had non-overlapping ranges. The timing history also includes the qualifying
+chess comparisons against the frozen `893e1c4` baseline, adding four points
+in total. [Comparison](performance.png) · [Timing history](performance-history.png)
+
+All 267 release tests and three slow perft tests passed. Both builds
+agreed on every move replay in four fixed-budget games. The new WASM build
+also replayed all **4,977 positions** from the archived 48-game rating
+match and matched the original audit, including all 18 draw-claim
+opportunities. The calibrated rating remains tied to `893e1c4`. Raw results
+are under `target/monumla-bench/chess-publish-dec/repetition-checkpoint/`
+and `target/monumla-bench/chess-throughput-dec/shared-repetition-final-*`.

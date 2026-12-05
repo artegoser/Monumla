@@ -3098,6 +3098,19 @@
             }
           },
           "relative_throughput": 1.0245825113841267
+        },
+        {
+          "revision": "ee6ea8742fcdf50627f6dac5a6e466cef31c858f",
+          "binary_sha256": "54be330b3b01982be18db6b9485799ed4c41e31cf921493152b1ad0f4bc7c7b3",
+          "measured_at": "2026-12-05T12:04:30.188217+00:00",
+          "timings": {
+            "chess-italian": {
+              "median_ms": 16.4047300004313,
+              "min_ms": 16.34047900006408,
+              "max_ms": 16.629689998808317
+            }
+          },
+          "relative_throughput": 1.1788499531059826
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -3144,6 +3157,19 @@
             }
           },
           "relative_throughput": 1.0285872261003988
+        },
+        {
+          "revision": "ee6ea8742fcdf50627f6dac5a6e466cef31c858f",
+          "binary_sha256": "54be330b3b01982be18db6b9485799ed4c41e31cf921493152b1ad0f4bc7c7b3",
+          "measured_at": "2026-12-05T12:04:30.188217+00:00",
+          "timings": {
+            "chess-knights": {
+              "median_ms": 14.80441400053678,
+              "min_ms": 14.641743999163737,
+              "max_ms": 15.002616000856506
+            }
+          },
+          "relative_throughput": 1.1347054311550808
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
@@ -3273,6 +3299,98 @@
             }
           },
           "relative_throughput": 1.0177130744340344
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "native-chess-queenside-rust1.99.1-release-to-thin-lto": {
+      "runtime": "native",
+      "suite": {
+        "id": "chess-queenside",
+        "ruleset": "chess",
+        "pgn": "benchmarks/positions/chess/queenside-pressure.pgn",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "pgn": "da4138303fe40f7e24fc0e1ccd7c66dd1debb0aba1929975ff37dc4d9c29cf70"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "9f54749a9a3bab1362c481ba69436b6f62cf0fd3",
+          "binary_sha256": "a751a77fb9fffebf0dd3a702ecbb2d308fef059ac5f2733231813562454cf293",
+          "measured_at": "2026-12-05T12:04:29.230685+00:00",
+          "timings": {
+            "chess-queenside": {
+              "median_ms": 7.8320220000023255,
+              "min_ms": 7.586212999740383,
+              "max_ms": 7.993429999260115
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "ee6ea8742fcdf50627f6dac5a6e466cef31c858f",
+          "binary_sha256": "54be330b3b01982be18db6b9485799ed4c41e31cf921493152b1ad0f4bc7c7b3",
+          "measured_at": "2026-12-05T12:04:29.230685+00:00",
+          "timings": {
+            "chess-queenside": {
+              "median_ms": 7.087525000315509,
+              "min_ms": 6.9503459999396,
+              "max_ms": 7.376302999546169
+            }
+          },
+          "relative_throughput": 1.1050432978583744
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-chess-knights-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "chess-knights",
+        "ruleset": "chess",
+        "pgn": "benchmarks/positions/chess/central-knights.pgn",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "pgn": "1669354ae4fffe9117b408e18017313879ba8c0a6f5f8bdd8d927ca8f043838c"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "893e1c42e392d82a87fa00e31278d82dcf26450a",
+          "binary_sha256": "2cd1170073f3e7f22ea7f4c4d534a61d4ac1f6be0ed10dddb9ce229b1c1852f0",
+          "measured_at": "2026-12-05T12:04:30.188217+00:00",
+          "timings": {
+            "chess-knights": {
+              "median_ms": 25.839398000000074,
+              "min_ms": 25.584468000000015,
+              "max_ms": 26.813272000000325
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "ee6ea8742fcdf50627f6dac5a6e466cef31c858f",
+          "binary_sha256": "8f3025040232ae79afd57bb6e2292cd082c575f6f8aa79136660e788f545039d",
+          "measured_at": "2026-12-05T12:04:30.188217+00:00",
+          "timings": {
+            "chess-knights": {
+              "median_ms": 24.11909299999934,
+              "min_ms": 23.944421999999577,
+              "max_ms": 25.205175999999483
+            }
+          },
+          "relative_throughput": 1.0713254432909556
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
