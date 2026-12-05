@@ -1,6 +1,6 @@
 //! Iterative deepening, alpha-beta/PVS, quiescence and controlled reductions.
 use crate::{
-    table::{Bound, Entry},
+    table::{ActionPath, Bound, Entry},
     *,
 };
 
@@ -272,7 +272,7 @@ fn analyze_roots<D: SearchDomain>(
             let primary = &saved[0];
             let line = Line {
                 score: primary.score,
-                actions: primary.actions.clone(),
+                actions: ActionPath::from_actions(primary.actions.clone()),
                 terminal: false,
                 proven: primary.proven,
             };
@@ -312,10 +312,11 @@ fn analyze_roots<D: SearchDomain>(
         if decide {
             context.emergency = line.actions.first().cloned();
         }
-        if variations.is_empty() && !line.actions.is_empty() {
+        let main_actions = line.actions.to_vec();
+        if variations.is_empty() && !main_actions.is_empty() {
             variations.push(SearchVariation {
                 score: line.score,
-                actions: line.actions.clone(),
+                actions: main_actions.clone(),
                 proven: line.proven,
             });
         }
@@ -333,7 +334,7 @@ fn analyze_roots<D: SearchDomain>(
                         }
                         variations.push(SearchVariation {
                             score: next.score,
-                            actions: next.actions,
+                            actions: next.actions.to_vec(),
                             proven: next.proven,
                         });
                     }
@@ -365,9 +366,9 @@ fn analyze_roots<D: SearchDomain>(
         }
         result.variations = variations;
         result.completed_depth = depth;
-        result.best_action = line.actions.first().cloned();
+        result.best_action = main_actions.first().cloned();
         result.score = Some(line.score);
-        result.principal_variation = line.actions;
+        result.principal_variation = main_actions;
         result.nodes = carried_nodes.saturating_add(context.nodes);
         result.statistics = context.total_statistics();
         if line.terminal {
@@ -407,9 +408,10 @@ fn analyze_roots<D: SearchDomain>(
     Ok(result)
 }
 
-struct Line<A> {
+#[derive(Clone)]
+pub(crate) struct Line<A> {
     score: i32,
-    actions: Vec<A>,
+    actions: ActionPath<A>,
     terminal: bool,
     // True only when every bound used here follows from terminal outcomes.
     // A terminal best PV alone is insufficient: other choices may be heuristic.

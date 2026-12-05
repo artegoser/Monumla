@@ -34,7 +34,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
         self.statistics.cutoffs += 1;
         let line = Line {
             score,
-            actions: Vec::new(),
+            actions: ActionPath::new(),
             terminal: false,
             proven: false,
         };
@@ -80,7 +80,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
         {
             return Ok(Line {
                 score,
-                actions: Vec::new(),
+                actions: ActionPath::new(),
                 terminal: true,
                 proven: true,
             });
@@ -124,7 +124,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
         }) else {
             let line = Line {
                 score: evaluation,
-                actions: Vec::new(),
+                actions: ActionPath::new(),
                 terminal: false,
                 proven: false,
             };
@@ -135,7 +135,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
         let mut best = if tactical.stand_pat {
             Some(Line {
                 score: evaluation,
-                actions: Vec::new(),
+                actions: ActionPath::new(),
                 terminal: false,
                 proven: false,
             })
@@ -181,11 +181,9 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
                 NodeRole::Minimize => line.score < best.score,
             });
             if improves {
-                let mut actions = vec![action];
-                actions.extend(line.actions);
                 best = Some(Line {
                     score: line.score,
-                    actions,
+                    actions: line.actions.prepend(action),
                     terminal: false,
                     proven: all_proven,
                 });

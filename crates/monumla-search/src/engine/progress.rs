@@ -82,7 +82,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
             current_action,
             score: Some(line.score),
             bound,
-            principal_variation: line.actions.clone(),
+            principal_variation: line.actions.to_vec(),
         });
         self.notify();
     }

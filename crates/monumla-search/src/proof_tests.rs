@@ -175,7 +175,7 @@ fn chunked_multipv_retains_proofs_and_solved_cache_does_no_new_work() {
 
 #[test]
 fn proven_transpositions_survive_heuristic_replacements_and_greater_depths() {
-    use crate::table::{Bound, Entry, Table};
+    use crate::table::{ActionPath, Bound, Entry, Table};
     let mut table = Table::new(1);
     table.store(Entry {
         key: 1,
@@ -183,7 +183,7 @@ fn proven_transpositions_survive_heuristic_replacements_and_greater_depths() {
         score: 5,
         bound: Bound::Lower,
         proven: true,
-        line: vec![7],
+        line: ActionPath::new().prepend(7),
         generation: 2,
     });
     table.store(Entry {
@@ -192,7 +192,7 @@ fn proven_transpositions_survive_heuristic_replacements_and_greater_depths() {
         score: 999,
         bound: Bound::Exact,
         proven: false,
-        line: vec![8],
+        line: ActionPath::new().prepend(8),
         generation: 32,
     });
     assert_eq!(table.get(1).unwrap().score, 5);

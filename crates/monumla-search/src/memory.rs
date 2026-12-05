@@ -1,5 +1,5 @@
 //! Bounded reusable tables, ordering statistics and completed root results.
-use crate::{table::Table, SearchResult, SearchVariation};
+use crate::{engine::Line, table::Table, SearchResult, SearchVariation};
 use foldhash::fast::RandomState;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -13,7 +13,7 @@ pub(crate) struct RootFrontier<A> {
     pub allowed: Option<Vec<A>>,
     pub actions: Arc<Vec<A>>,
     pub next: usize,
-    pub best: Option<SearchVariation<A>>,
+    pub best: Option<Line<A>>,
     pub alpha: i32,
     pub beta: i32,
 }

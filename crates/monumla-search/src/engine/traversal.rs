@@ -134,7 +134,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
         {
             return Ok(Line {
                 score,
-                actions: Vec::new(),
+                actions: ActionPath::new(),
                 terminal: true,
                 proven: true,
             });
@@ -162,12 +162,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
         let (actions, next, mut best) = if let Some(frontier) = resumed {
             alpha = frontier.alpha;
             beta = frontier.beta;
-            let best = frontier.best.map(|v| Line {
-                score: v.score,
-                actions: v.actions,
-                terminal: false,
-                proven: v.proven,
-            });
+            let best = frontier.best;
             if let Some(line) = &best {
                 self.root_result(
                     depth,
@@ -303,11 +298,9 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
                 {
                     self.emergency = Some(action.clone());
                 }
-                let mut pv = vec![action.clone()];
-                pv.extend(line.actions);
                 best = Some(Line {
                     score: line.score,
-                    actions: pv,
+                    actions: line.actions.prepend(action.clone()),
                     terminal: false,
                     proven: all_proven,
                 });
@@ -350,11 +343,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
                         OrderedActions::Local(_) => unreachable!(),
                     },
                     next: index + 1,
-                    best: best.as_ref().map(|v| SearchVariation {
-                        score: v.score,
-                        actions: v.actions.clone(),
-                        proven: v.proven,
-                    }),
+                    best: best.clone(),
                     alpha,
                     beta,
                 });
