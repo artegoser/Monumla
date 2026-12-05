@@ -1,4 +1,7 @@
-use crate::{piece::is_standard_piece, ChessError, ChessRules, ChessSide, Pawn, PseudoMove, PAWN};
+use crate::{
+    piece::is_standard_piece, ChessError, ChessMoveKind, ChessRules, ChessSide, Pawn, PseudoMove,
+    PAWN,
+};
 use monumla_core::{
     Choice, ChoiceInput, ChoiceKind, ChoiceSpec, ChoiceSummary, EntityId, EntityState,
     EntityTypeId, History, InteractionError, InteractionFlow, InteractionRules, IssuedChoice,
@@ -8,6 +11,7 @@ use monumla_core::{
 use std::{
     cell::{Ref, RefCell},
     collections::BTreeMap,
+    sync::OnceLock,
 };
 
 #[derive(Default)]
@@ -574,14 +578,35 @@ pub(crate) fn is_tactical(kind: EntityTypeId, side: ChessSide, movement: &Pseudo
 }
 
 fn movement_data(actor: EntityId, movement: &PseudoMove) -> StateMap {
-    let actor = ("actor", u64::from(actor.get()).into());
+    // Ordinary move data contains just the two IDs and move kind. The
+    // destination is in the choice itself, so these maps can be reused.
+    const COMMON_IDS: usize = 64;
+    static NORMAL_DATA: [[OnceLock<StateMap>; COMMON_IDS + 1]; COMMON_IDS] =
+        [const { [const { OnceLock::new() }; COMMON_IDS + 1] }; COMMON_IDS];
+
     let kind = match movement.kind {
-        crate::ChessMoveKind::Normal => "normal",
-        crate::ChessMoveKind::EnPassant { .. } => "en_passant",
-        crate::ChessMoveKind::Castle { .. } => "castle",
+        ChessMoveKind::Normal => {
+            let capture = movement.capture.map_or(0, |id| id.get().saturating_add(1));
+            if let Some(data) = NORMAL_DATA
+                .get(actor.get() as usize)
+                .and_then(|row| row.get(capture as usize))
+            {
+                return data
+                    .get_or_init(|| build_movement_data(actor, movement.capture, "normal"))
+                    .clone();
+            }
+            "normal"
+        }
+        ChessMoveKind::EnPassant { .. } => "en_passant",
+        ChessMoveKind::Castle { .. } => "castle",
     };
+    build_movement_data(actor, movement.capture, kind)
+}
+
+fn build_movement_data(actor: EntityId, capture: Option<EntityId>, kind: &str) -> StateMap {
+    let actor = ("actor", u64::from(actor.get()).into());
     let kind = ("move_kind", kind.into());
-    match movement.capture {
+    match capture {
         Some(capture) => StateMap::from_static_entries([
             actor,
             ("capture", u64::from(capture.get()).into()),
@@ -594,8 +619,29 @@ fn movement_data(actor: EntityId, movement: &PseudoMove) -> StateMap {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use monumla_core::InteractionDriver;
+    use monumla_core::{InteractionDriver, Position};
     use std::rc::Rc;
+
+    #[test]
+    fn normal_move_data_preserves_ids_and_uses_copy_on_write() {
+        let origin = Position::new(1, 1);
+        let destination = Position::new(2, 2);
+        for (actor, capture) in [
+            (1, None),
+            (1, Some(2)),
+            (1, Some(u32::MAX)),
+            (u32::MAX, None),
+        ] {
+            let actor = EntityId::new(actor);
+            let capture = capture.map(EntityId::new);
+            let movement = PseudoMove::new(actor, origin, destination, capture);
+            let expected = build_movement_data(actor, capture, "normal");
+            let mut data = movement_data(actor, &movement);
+            assert_eq!(data, expected);
+            data.insert_static("move_kind", "castle");
+            assert_eq!(movement_data(actor, &movement), expected);
+        }
+    }
 
     #[test]
     fn issued_moves_match_ordinary_validation() {
