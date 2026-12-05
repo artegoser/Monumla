@@ -28,7 +28,7 @@ pub struct Board {
     height: u16,
     cells: Vec<Option<EntityId>>,
     #[serde(skip)]
-    occupied: OnceLock<usize>,
+    occupancy: OnceLock<u64>,
     #[serde(skip)]
     placement_digest: OnceLock<u128>,
 }
@@ -61,7 +61,7 @@ impl Board {
             width,
             height,
             cells: vec![None; len],
-            occupied: OnceLock::from(0),
+            occupancy: OnceLock::from(0),
             placement_digest: OnceLock::new(),
         })
     }
@@ -93,9 +93,32 @@ impl Board {
     }
 
     pub(crate) fn occupied_count(&self) -> usize {
-        *self
-            .occupied
-            .get_or_init(|| self.cells.iter().filter(|cell| cell.is_some()).count())
+        if self.cells.len() <= 64 {
+            self.occupancy().count_ones() as usize
+        } else {
+            self.occupancy() as usize
+        }
+    }
+
+    pub(crate) fn occupied_mask(&self) -> Option<u64> {
+        (self.cells.len() <= 64).then(|| self.occupancy())
+    }
+
+    fn occupancy(&self) -> u64 {
+        // A mask replaces the count on small boards. Large boards keep a
+        // count in the same slot and can still validate their placements.
+        *self.occupancy.get_or_init(|| {
+            if self.cells.len() <= 64 {
+                self.cells
+                    .iter()
+                    .enumerate()
+                    .fold(0, |mask, (index, cell)| {
+                        mask | (u64::from(cell.is_some()) << index)
+                    })
+            } else {
+                self.cells.iter().filter(|cell| cell.is_some()).count() as u64
+            }
+        })
     }
 
     pub(crate) fn semantic_digest(&self) -> u128 {
@@ -132,8 +155,12 @@ impl Board {
             });
         }
         self.cells[index] = Some(entity);
-        if let Some(count) = self.occupied.get_mut() {
-            *count += 1;
+        if let Some(occupancy) = self.occupancy.get_mut() {
+            if self.cells.len() <= 64 {
+                *occupancy |= 1 << index;
+            } else {
+                *occupancy += 1;
+            }
         }
         if let Some(digest) = self.placement_digest.get_mut() {
             *digest ^= Self::cell_digest(index, entity);
@@ -149,8 +176,12 @@ impl Board {
         let index = self.index(position)?;
         if self.cells[index] == Some(expected) {
             self.cells[index] = None;
-            if let Some(count) = self.occupied.get_mut() {
-                *count -= 1;
+            if let Some(occupancy) = self.occupancy.get_mut() {
+                if self.cells.len() <= 64 {
+                    *occupancy &= !(1 << index);
+                } else {
+                    *occupancy -= 1;
+                }
             }
             if let Some(digest) = self.placement_digest.get_mut() {
                 *digest ^= Self::cell_digest(index, expected);
@@ -212,5 +243,26 @@ mod tests {
         board.clear(position, entity).unwrap();
         assert_eq!(board.occupied_count(), 0);
         assert_eq!(board.semantic_digest(), empty);
+    }
+
+    #[test]
+    fn small_mask_and_large_count_match_cold_and_edited_boards() {
+        for width in [8, 9] {
+            let mut board = Board::new(width, 8).unwrap();
+            let corner = Position::new(width - 1, 7);
+            let entity = EntityId::new(1);
+            board.place(corner, entity).unwrap();
+            let expected = (width == 8).then_some(1 << 63);
+            assert_eq!(board.occupied_mask(), expected);
+            assert_eq!(board.occupied_count(), 1);
+
+            let mut cold = board.clone();
+            cold.occupancy.take();
+            assert_eq!(cold.occupied_mask(), expected);
+            assert_eq!(cold.occupied_count(), 1);
+            cold.clear(corner, entity).unwrap();
+            assert_eq!(cold.occupied_count(), 0);
+            assert_eq!(cold.occupied_mask(), (width == 8).then_some(0));
+        }
     }
 }

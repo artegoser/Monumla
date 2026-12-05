@@ -449,11 +449,14 @@ impl ChessRules {
         {
             return None;
         }
-        let key = self.recorded_key(latest).ok()?;
+        let side = self.side_to_move(state).ok()?;
+        let en_passant = self
+            .effective_en_passant_targets(state, Some(latest), side)
+            .ok()?;
         Some(monumla_core::fingerprint(&(
             "chess.minimum_piece_count",
             state.semantic_digest(),
-            &key.en_passant_targets,
+            &en_passant,
         )))
     }
 
@@ -462,42 +465,80 @@ impl ChessRules {
         state: &GameState,
         history: &History,
     ) -> Result<usize, ChessError> {
-        let last = previous_chess_record(history);
-        let target = if let Some(record) = last.filter(|turn| state.shares_snapshot(&turn.after)) {
-            self.recorded_key(record)?
-        } else {
-            Arc::new(self.position_key(state, history)?)
-        };
         if history.is_empty() {
+            self.side_to_move(state)?;
             return Ok(1);
         }
-
-        let mut count = 0;
-        if let Some(first) = history.first_turn() {
-            if self.initial_key(first)? == target {
-                count += 1;
-            }
-        }
-        for turn in history
+        let mut records = history
             .turns_newest_first()
-            .filter(|turn| turn_records_chess_move(turn))
-        {
-            if self.recorded_key(turn)? == target {
-                count += 1;
+            .filter(|turn| turn_records_chess_move(turn));
+        let last = records.next();
+        let recorded = last.filter(|record| state.shares_snapshot(&record.after));
+        let side = self.side_to_move(state)?;
+        let occupied = repetition_occupancy(state);
+        let mut target = match recorded {
+            // With en passant ruled out the canonical key cannot encounter a
+            // rules error. Delay computing it until a position could match.
+            Some(record)
+                if occupied
+                    .is_some_and(|mask| !can_have_recorded_en_passant(mask, record, side)) =>
+            {
+                None
             }
-        }
-        let current_is_recorded = if let Some(previous) = last {
-            self.recorded_key(previous)? == target
-        } else if let Some(first) = history.first_turn() {
-            // A terminal metadata turn may exist before any real chess move (for
-            // example a PGN declared result). It does not make the unchanged
-            // initial position occur a second time.
-            self.initial_key(first)? == target
+            Some(record) => Some(self.recorded_key(record)?),
+            None => Some(Arc::new(
+                self.position_key_after(state, last.map(AsRef::as_ref))?,
+            )),
+        };
+        let mut matches_target = |candidate: Arc<PositionKey>| -> Result<bool, ChessError> {
+            if candidate.side_to_move != side.player() {
+                return Ok(false);
+            }
+            if target.is_none() {
+                target = Some(self.recorded_key(recorded.expect("target was deferred"))?);
+            }
+            Ok(target.as_deref() == Some(candidate.as_ref()))
+        };
+
+        let first_matches = if let Some(first) = history.first_turn() {
+            if occupied
+                .zip(repetition_occupancy(&first.before))
+                .is_some_and(|(a, b)| a != b)
+            {
+                self.side_to_move(&first.before)?;
+                false
+            } else {
+                matches_target(self.initial_key(first)?)?
+            }
         } else {
             false
         };
-        if !current_is_recorded {
+        let mut count = usize::from(first_matches);
+        if let Some(last) = last {
+            if recorded.is_none() {
+                self.recorded_key(last)?;
+            }
+            // Count either the matching last move or the unrecorded current board.
             count += 1;
+        } else if !first_matches {
+            // Terminal metadata turns alone do not repeat the initial board.
+            count += 1;
+        }
+        for turn in records {
+            if let Some((a, b)) = occupied.zip(repetition_occupancy(&turn.after)) {
+                let old_side = self.side_to_move(&turn.after)?;
+                if a != b || old_side != side {
+                    // Key construction can report an error when en passant
+                    // might require validating a candidate move.
+                    if can_have_recorded_en_passant(b, turn, old_side) {
+                        self.recorded_key(turn)?;
+                    }
+                    continue;
+                }
+            }
+            if matches_target(self.recorded_key(turn)?)? {
+                count += 1;
+            }
         }
         Ok(count)
     }
@@ -644,6 +685,11 @@ impl ChessRules {
         let Some(previous_turn) = previous_turn else {
             return Ok(Vec::new());
         };
+        if repetition_occupancy(state)
+            .is_some_and(|occupied| !can_have_recorded_en_passant(occupied, previous_turn, side))
+        {
+            return Ok(Vec::new());
+        }
         let mut targets = Vec::new();
         let rank = en_passant_rank(side);
         for pawn in state.entities.values().filter(|entity| {
@@ -771,6 +817,24 @@ fn turn_records_chess_move(turn: &TurnRecord) -> bool {
         .any(|step| step.action.kind == "chess_move")
 }
 
+fn repetition_occupancy(state: &GameState) -> Option<u64> {
+    if state.board.width() == 8 && state.board.height() == 8 {
+        state.canonical_occupancy_mask()
+    } else {
+        None
+    }
+}
+
+fn can_have_recorded_en_passant(occupied: u64, previous: &TurnRecord, side: ChessSide) -> bool {
+    let rank = (occupied >> (8 * en_passant_rank(side))) as u8;
+    let adjacent = rank & ((rank << 1) | (rank >> 1));
+    adjacent != 0
+        && repetition_occupancy(&previous.before).map_or(true, |before| {
+            let starts = (before >> (8 * side.opponent().pawn_start_rank())) as u8;
+            adjacent & starts != 0
+        })
+}
+
 fn previous_chess_move(history: &History) -> Option<&TurnRecord> {
     previous_chess_record(history).map(AsRef::as_ref)
 }
@@ -788,6 +852,86 @@ fn square_color(position: Position) -> bool {
 #[cfg(test)]
 mod search_identity_tests {
     use super::*;
+    use monumla_core::{EntityId, EntityState, RecordedAction};
+
+    #[test]
+    fn repetition_with_the_same_occupied_squares_still_checks_en_passant() {
+        let rules = ChessRules::standard();
+        let load = |moves: &str| {
+            let pgn =
+                format!("[SetUp \"1\"]\n[FEN \"4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1\"]\n\n{moves} *");
+            rules.from_pgn(&pgn).unwrap().timeline
+        };
+        let double = load("1... d5");
+        let returned = load("1... d5 2. Kf2 Kf7 3. Ke1 Ke8");
+        let repeated = load("1... d5 2. Kf2 Kf7 3. Ke1 Ke8 4. Kf2 Kf7 5. Ke1 Ke8");
+        assert_eq!(
+            repetition_occupancy(double.current()),
+            repetition_occupancy(returned.current())
+        );
+        let key = rules
+            .position_key(double.current(), double.history())
+            .unwrap();
+        assert_eq!(key.en_passant_targets, vec![Position::new(3, 5)]);
+        assert_eq!(
+            rules
+                .repetition_count(returned.current(), returned.history())
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            rules
+                .repetition_count(repeated.current(), repeated.history())
+                .unwrap(),
+            2
+        );
+    }
+
+    #[test]
+    fn differing_occupancy_still_validates_possible_en_passant_in_history() {
+        let rules = ChessRules::standard();
+        let white = ChessSide::White.player();
+        let black = ChessSide::Black.player();
+        let white_pawn = EntityId::new(1);
+        let black_pawn = EntityId::new(2);
+        let mut state = crate::empty_chess_state().unwrap();
+        for entity in [
+            EntityState::new(white_pawn, PAWN, white, Position::new(4, 4)),
+            EntityState::new(black_pawn, PAWN, black, Position::new(3, 6)),
+            EntityState::new(EntityId::new(3), KING, black, Position::new(4, 7)),
+        ] {
+            state.add_entity(entity).unwrap();
+        }
+        state.set_active_player(black).unwrap();
+        let mut timeline = GameTimeline::new(state).unwrap();
+        let mut turn = timeline.begin_turn(black).unwrap();
+        let mut action = RecordedAction::new("chess_move");
+        action.data.insert_static("actor", black_pawn.get());
+        turn.apply_step(action, |state| {
+            state.move_entity(black_pawn, Position::new(3, 4))?;
+            state.set_active_player(white)
+        })
+        .unwrap();
+        timeline.commit_turn(turn).unwrap();
+
+        let mut turn = timeline.begin_turn(white).unwrap();
+        turn.apply_step(RecordedAction::new("chess_move"), |state| {
+            state.move_entity(white_pawn, Position::new(4, 5))?;
+            state.add_entity(EntityState::new(
+                EntityId::new(4),
+                KING,
+                white,
+                Position::new(4, 0),
+            ))?;
+            state.set_active_player(black)
+        })
+        .unwrap();
+        timeline.commit_turn(turn).unwrap();
+        assert!(matches!(
+            rules.repetition_count(timeline.current(), timeline.history()),
+            Err(ChessError::MissingKing(player)) if player == white
+        ));
+    }
 
     #[test]
     fn a_new_minimum_piece_count_makes_earlier_repetitions_unreachable() {

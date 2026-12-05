@@ -272,6 +272,13 @@ impl GameState {
         self.0.validated.get().is_some()
     }
 
+    /// Row-major occupied squares on a validated board of at most 64 cells.
+    /// This mask ignores entity IDs, types, and owners.
+    pub fn canonical_occupancy_mask(&self) -> Option<u64> {
+        self.0.validated.get()?;
+        self.board.occupied_mask()
+    }
+
     /// Memoized content identity. Every mutable projection invalidates the cache.
     pub fn semantic_digest(&self) -> u128 {
         *self.0.digest.get_or_init(|| {
