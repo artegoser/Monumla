@@ -357,9 +357,8 @@ pilots. The completed `a86fa7e` pilot scored 5–1–2 against `e9e2dc6` for
 **+137 relative Elo**, with a conservative paired 95% interval of **−360 to
 +854**. The other three pilots had all-win complete pairs and at least one
 unfinished pair apiece. Their evidence supports no finite point estimate.
-The [calibrated Stockfish rating](elo.json) identifies the older rated
-revision `f05cb34`. A fresh 120s+1s calibration uses the frozen `90e5358`
-build.
+The earlier confirmed Stockfish estimate for `f05cb34` was 1437.0 Elo,
+with a conservative paired 95% interval of 1195.5–1638.5.
 
 The [calibration chart](elo-calibration.png) and [its data](elo-calibration.json)
 include the first 12 games for `90e5358`. At Stockfish 19's UCI_Elo 1800
@@ -371,7 +370,7 @@ transposition identity. The production search also enables capture-based
 reuse. The reference host now takes its configuration from the same
 factory as the browser and the native search worker. A separate 48-game
 production comparison uses the 1600 setting from the previous confirmed
-rating. It starts with a fresh schedule and its own binary.
+rating and a fresh schedule with its own binary.
 
 The frozen WASM rules replayed all **1,647 positions** from the 12 games
 and verified the reported terminations. The audit and raw calibration
@@ -396,3 +395,18 @@ The [throughput history](chess-throughput.png) now includes `c877d39`.
 The shared worker reached **11.62–23.64%** of Stockfish 19 across the six
 positions. The rook ending measured **205,350 NPS** against Stockfish's
 **1,766,827 NPS**, so it still sets the lowest ratio against the 50% target.
+
+## Production chess rating (2026-12-05)
+
+The [rating chart](elo.png) and [rating data](elo.json) now use the completed
+48-game comparison for `c87cfff`. The shared engine scored **19 wins, 0 draws,
+and 29 losses** against Stockfish 19 set to **1600**, at **120s+1s** with
+one search thread per engine. All 24 swapped-color pairs finished by
+checkmate. The estimate is **1526.5 Elo** on the Stockfish reference scale,
+with a conservative paired 95% interval of **1316.2–1720.9**. The previous
+confirmed interval overlaps this result.
+
+The frozen WASM rules replayed all **4,863 positions** and verified the
+terminations. The runner preserved completed games across interruptions and
+resumed the original schedule. The frozen builds and raw runs are under
+`target/monumla-bench/chess-publish-dec/production-reference/`.

@@ -6,11 +6,11 @@
     "max_plies": 500,
     "opening_plies": "three built-in paired prefixes",
     "baseline": "/home/artemy/Documents/GitHub/nydra/target/monumla-bench/tools/stockfish-19/stockfish",
-    "candidate": "/home/artemy/Documents/GitHub/nydra/target/monumla-bench/bin/reference-clock-stockfish_match",
+    "candidate": "/home/artemy/Documents/GitHub/nydra/target/monumla-bench/chess-publish-dec/production-reference/stockfish_match",
     "baseline_revision": "Stockfish 19",
-    "candidate_revision": "f05cb342646d4dd048e43d0fe9a4b15d366b9a3e",
+    "candidate_revision": "c87cfffe78aae910b3fa11b215614f453048e9cf",
     "baseline_sha256": "0f83d24cc46d2c66c60f16001af5444873bc112b7d028594513426894c12da19",
-    "candidate_sha256": "2f0fbe22f5af0e110f872aac361f42f828dd579c9f94efe88358799dc206b0a6",
+    "candidate_sha256": "3258ac55099ba93e266f37b6a03d0d9f0155256bc02433eed70ab998c8206303",
     "baseline_settings": {
       "elo": 1600,
       "clock_ms": 120000,
@@ -28,216 +28,93 @@
     },
     "jobs": 4,
     "cpus": "0,1,2,3",
-    "platform": "Linux-7.2.10-200.fc44.x86_64-x86_64-with-glibc2.43",
-    "runner_revision": "83caebc1169894e3d66e06d86df44cbcb5f6c3ae",
+    "platform": "Linux-7.3.4-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "runner_revision": "c87cfffe78aae910b3fa11b215614f453048e9cf",
     "runner_dirty": false,
-    "started_at": "2026-10-28T08:32:23.175091+00:00",
+    "started_at": "2026-12-04T22:22:12.063970+00:00",
     "load_average_at_start": [
-      4.07470703125,
-      5.58056640625,
-      4.14990234375
+      2.45849609375,
+      3.66650390625,
+      4.50830078125
     ],
     "opponent_uci": "Stockfish 19 by the Stockfish developers (see AUTHORS file)\nid name Stockfish 19\nid author the Stockfish developers (see AUTHORS file)\n\noption name Debug Log File type string default <empty>\noption name NumaPolicy type string default auto\noption name Threads type spin default 1 min 1 max 1024\noption name Hash type spin default 16 min 1 max 33554432\noption name Clear Hash type button\noption name Ponder type check default false\noption name MultiPV type spin default 1 min 1 max 256\noption name Skill Level type spin default 20 min 0 max 20\noption name Move Overhead type spin default 10 min 0 max 5000\noption name nodestime type spin default 0 min 0 max 10000\noption name UCI_Chess960 type check default false\noption name UCI_LimitStrength type check default false\noption name UCI_Elo type spin default 1320 min 1320 max 3190\noption name UCI_ShowWDL type check default false\noption name SyzygyPath type string default <empty>\noption name SyzygyProbeDepth type spin default 1 min 1 max 100\noption name Syzygy50MoveRule type check default true\noption name SyzygyProbeLimit type spin default 7 min 0 max 7\noption name EvalFile type string default nn-1a298aa575a0.nnue\nuciok\n",
     "reference_scale": "Stockfish UCI_Elo; documented calibration is 120 seconds + 1 second increment",
     "calibrated_time_control": true,
-    "paired_game_count_predeclared": 48
+    "paired_game_count_predeclared": 48,
+    "resumes": [
+      {
+        "started_at": "2026-12-04T22:29:58.187356+00:00",
+        "runner_revision": "c87cfffe78aae910b3fa11b215614f453048e9cf",
+        "runner_dirty": true,
+        "load_average_at_start": [
+          1.22509765625,
+          2.87255859375,
+          3.962890625
+        ]
+      },
+      {
+        "started_at": "2026-12-04T22:33:16.787428+00:00",
+        "runner_revision": "c87cfffe78aae910b3fa11b215614f453048e9cf",
+        "runner_dirty": true,
+        "load_average_at_start": [
+          1.09619140625,
+          2.7451171875,
+          3.7724609375
+        ]
+      },
+      {
+        "started_at": "2026-12-05T08:56:21.483167+00:00",
+        "runner_revision": "c877d39176a6e9a31e049cf6292d5e01bc2d640e",
+        "runner_dirty": true,
+        "load_average_at_start": [
+          1.44140625,
+          1.91650390625,
+          1.0849609375
+        ]
+      }
+    ]
   },
   "complete_schedule": true,
   "completed_games": 48,
   "planned_games": 48,
   "wdl": [
-    13,
-    1,
-    34
+    19,
+    0,
+    29
   ],
   "paired_wdl": [
-    13,
-    1,
-    34
+    19,
+    0,
+    29
   ],
   "unpaired_finished_games": 0,
   "unfinished_games": 0,
   "complete_pairs": 24,
   "excluded_pairs": 0,
   "pentanomial": [
-    12,
-    1,
     9,
     0,
-    2
+    11,
+    0,
+    4
   ],
   "score_interval_95": [
-    0.08880639806682741,
-    0.5552513353970772
+    0.16332537584603207,
+    0.6672792697673802
   ],
   "delta_elo": {
-    "point": -163.0,
-    "low": -404.5,
-    "high": 38.5
+    "point": -73.5,
+    "low": -283.8,
+    "high": 120.9
   },
   "method": "fixed-N conservative paired KL/Chernoff bound; independent pair assumption",
   "reference_setting": 1600,
   "reference_scale_elo": {
-    "point": 1437.0,
-    "low": 1195.5,
-    "high": 1638.5
+    "point": 1526.5,
+    "low": 1316.2,
+    "high": 1720.9
   },
   "rating_caveat": "Opponent-setting reference scale, not FIDE/CCRL rating; calibration depends on time control and pool.",
   "rating_label": "Stockfish UCI_Elo reference scale",
-  "rating_status": "estimate",
-  "calibration": {
-    "discovery": [
-      {
-        "level": 1320,
-        "wdl": [
-          10,
-          0,
-          2
-        ],
-        "pairs": 6,
-        "score": 0.8333333333333334,
-        "interval_95": [
-          0.29897118416860435,
-          0.9983112996477639
-        ]
-      },
-      {
-        "level": 1375,
-        "wdl": [
-          8,
-          1,
-          3
-        ],
-        "pairs": 6,
-        "score": 0.7083333333333334,
-        "interval_95": [
-          0.195848464576668,
-          0.9840533227516723
-        ]
-      },
-      {
-        "level": 1400,
-        "wdl": [
-          11,
-          0,
-          1
-        ],
-        "pairs": 6,
-        "score": 0.9166666666666666,
-        "interval_95": [
-          0.391214145775477,
-          0.999979995847021
-        ]
-      },
-      {
-        "level": 1425,
-        "wdl": [
-          9,
-          0,
-          3
-        ],
-        "pairs": 6,
-        "score": 0.75,
-        "interval_95": [
-          0.22677353201856293,
-          0.990726965986316
-        ]
-      },
-      {
-        "level": 1450,
-        "wdl": [
-          2,
-          0,
-          10
-        ],
-        "pairs": 6,
-        "score": 0.16666666666666666,
-        "interval_95": [
-          0.0016887003522360277,
-          0.7010288158313958
-        ]
-      },
-      {
-        "level": 1600,
-        "wdl": [
-          5,
-          0,
-          7
-        ],
-        "pairs": 6,
-        "score": 0.4166666666666667,
-        "interval_95": [
-          0.047989929733925435,
-          0.880890199718978
-        ]
-      }
-    ],
-    "selection": {
-      "target_score_band": [
-        0.4,
-        0.6
-      ],
-      "unbracketed_step": 200,
-      "minimum_elo": 1320,
-      "maximum_elo": 3190,
-      "maximum_probe_batches": 8
-    },
-    "inference": "Discovery batches select the opponent. Only fresh fixed-size confirmation games determine the final rating interval.",
-    "confirmation_games": 48,
-    "confirmation_path": "/home/artemy/Documents/GitHub/nydra/target/monumla-bench/chess-calibration-d0ab8ac/02-confirmation-1600",
-    "followup_validation": {
-      "recorded_at": "2026-10-28T09:04:55.873471+00:00",
-      "confirmation_completed_games_when_recorded": 24,
-      "primary_inference": "Always retain the original fixed 48-game confirmation at 1600, regardless of follow-up results. Do not select or refit its confidence interval using later games.",
-      "trigger": "After all 48 finish, combine their score with discovery observations to check the 40\u201360% target band.",
-      "followup": "If outside the band, use the existing bracket/midpoint rule for fresh 12-game validation batches. Record each batch before play. Include validation in level selection but never in the primary rating interval.",
-      "maximum_total_probe_and_validation_batches": 8,
-      "include_confirmation_in_level_selection": true
-    },
-    "equilibrium_search": {
-      "status": "bracketed",
-      "observed_crossover": [
-        1425,
-        1450
-      ],
-      "grid_resolution": 25,
-      "lower_setting_score": 0.75,
-      "upper_setting_score": 0.16666666666666666,
-      "total_games": 120,
-      "reference_settings": [
-        1320,
-        1375,
-        1400,
-        1425,
-        1450,
-        1600
-      ],
-      "stopping_reason": "Observed crossover reached the declared 25-Elo grid resolution. No exact equal-strength setting is claimed; Stockfish limiting control can have discrete selection-depth steps.",
-      "rating_interval_caveat": "This is an observed crossover, not a confidence interval for the engine rating. Primary inference uses only the original fixed 48 games.",
-      "completed_at": "2026-10-28T15:52:15.955553+00:00",
-      "resolution_stop_declaration": {
-        "recorded_at": "2026-10-28T15:43:16.226956+00:00",
-        "recorded_before": "Inspection of the completed 1425 batch result; the batch is already declared and running.",
-        "reason": "Stockfish 19 chooses the weakened move at a depth determined by an integer skill component. The reference control can have steps, so an exactly even selectable opponent is not guaranteed.",
-        "sources": [
-          "https://github.com/official-stockfish/Stockfish/blob/sf_19/src/search.h",
-          "https://github.com/official-stockfish/Stockfish/blob/sf_19/src/search.cpp"
-        ],
-        "stopping": "Complete all 12 games at 1425. Stop if an observed score enters the 40\u201360% band, or if the observed crossover bracket is at most the existing 25-Elo grid resolution. Report the bracket explicitly, not as a 95% rating interval or proof of equal strength.",
-        "primary_inference": "Original fixed 48-game result and interval remain unchanged. Retain every result; no repeated endpoint batches to obtain a favorable score."
-      }
-    },
-    "audit_summary": {
-      "audited_games": 120,
-      "positions": 11973,
-      "claimable_positions": 28,
-      "current_position_claims": 0,
-      "intended_move_claim_positions": 28,
-      "reconstructed_claims": 1,
-      "opponent_claim_positions_in_candidate_wins": 0,
-      "invalid_results": 0,
-      "wasm_sha256": "74b152e3bca3268307ff6b74cb1f32de365627242db5f019fee1a12af807fd54",
-      "candidate_sha256": "2f0fbe22f5af0e110f872aac361f42f828dd579c9f94efe88358799dc206b0a6"
-    }
-  }
+  "rating_status": "estimate"
 }

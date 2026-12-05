@@ -79,7 +79,7 @@ def plot(report, path):
             ax.plot(0, high, marker="^", color="#467238")
         if finite(rating["point"]):
             ax.plot(0, rating["point"], marker="o", color="#467238", markersize=9)
-            text, at = f"{rating['point']:.0f}", rating["point"]
+            text, at = f"{rating['point']:.1f}", rating["point"]
         elif report["rating_status"] == "upper_bound":
             text, at = f"≤ {rating['high']:.0f} (95% upper bound)", high
         else:
@@ -100,7 +100,7 @@ def plot(report, path):
         fontsize=11,
     )
     fig.supxlabel(
-        "95% conservative paired score bound; not a FIDE or Lichess rating.\nArrows mark unbounded intervals; all-win/loss results remain bounds.",
+        "Conservative paired 95% interval on the Stockfish reference scale.\nArrows mark intervals without a finite endpoint.",
         fontsize=9,
     )
     fig.savefig(path, dpi=150)

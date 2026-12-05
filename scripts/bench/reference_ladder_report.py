@@ -146,7 +146,7 @@ def plot_scores(calibration, path):
     else:
         detail = ""
     if calibration["primary"] is None:
-        detail += "Confirmation pending · "
+        detail += "Discovery results · "
     ax.set_title(detail + "120s + 1s · swapped-color pairs", fontsize=11)
     fig.supxlabel(
         "Bars show conservative paired 95% score bounds.\nThe crossover is descriptive. The fixed confirmation determines the rating interval.",
