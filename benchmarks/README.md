@@ -2,6 +2,14 @@
 
 Generated binaries, PGNs, traces and reports belong under ignored `target/monumla-bench/`. Keep only compact selected conclusions in [RESULTS.md](RESULTS.md) and small regression positions in `positions/`. Do not commit dated run directories or external engine binaries/networks.
 
+## Published results
+
+- All six chess positions against Stockfish 19. [Throughput history](chess-throughput.png) · [Checkpoint data](chess-throughput.json)
+- Native and WASM performance across all games, with a history of gains verified on identical work. [Comparison chart](performance.png) · [Complete matrix](latest-matrix.json) · [Fixed-work history](performance-history.png)
+- The latest completed Stockfish reference match and the discovery matches. [Chess Elo](elo.png) · [Rating data](elo.json) · [Calibration curve](elo-calibration.png)
+
+When publishing a search milestone, update the throughput chart with its measured revision and refresh the full matrix when both runtimes have been measured. Update Elo after the frozen build completes its declared match and the rules audit passes. The charts identify their measured revisions so a fresh speed result can be read alongside the last confirmed rating.
+
 ## Separate correctness, speed and strength
 
 1. Run rules/search regression tests first. A faster wrong answer is a regression.

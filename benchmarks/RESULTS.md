@@ -428,3 +428,16 @@ billion. Raw data is under
 In the six-position [throughput suite](chess-throughput.png), the
 shared worker measured **11.81–25.92%** of Stockfish 19. The floor was the
 rook ending at **204,061 NPS** versus **1,727,456 NPS**.
+
+The full matrix now compares `893e1c4` with the previous checkpoint, `90e5358`.
+All 30 native and WASM cases preserved completed and selective depth, nodes,
+samples, score, principal variation, ranked lines, and stop reason. Native
+chess ran 1.013–1.029× as fast, and WASM chess ran 1.022–1.024× as fast.
+Nine cases had non-overlapping timing ranges in favor of `893e1c4` and
+were added to the fixed-work history. The three
+slower WASM medians, in Go 19, Go 19 midgame, and Battleship damaged, had
+overlapping ranges. Both revisions used thin-LTO release builds. The raw
+matrices and frozen builds are under
+`target/monumla-bench/chess-publish-dec/variation-checkpoint/`.
+[Comparison chart](performance.png) · [Complete matrix](latest-matrix.json) ·
+[Fixed-work history](performance-history.png)
