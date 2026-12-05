@@ -1,15 +1,20 @@
 use crate::{
+    attack_masks::bit_at,
     game::KingSafety,
     piece::has_moved,
     pieces::pawn::{en_passant_moves_from_previous, en_passant_rank},
-    ChessError, ChessPieceContext, ChessRules, ChessSide, BISHOP, KING, KNIGHT, PAWN, ROOK,
+    ChessError, ChessMoveKind, ChessPieceContext, ChessRules, ChessSide, BISHOP, KING, KNIGHT,
+    PAWN, ROOK,
 };
 use monumla_core::{
     EntityTypeId, GameOutcome, GameState, GameTimeline, History, OutcomeRule, PlayerId, Position,
     RuleContext, RuleError, StateValue, TurnMemo, TurnRecord,
 };
 use serde::{Deserialize, Serialize};
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex},
+};
 
 const HALF_MOVE_CLOCK: &str = "chess.halfmove_clock";
 pub(crate) const FULL_MOVE_NUMBER: &str = "chess.fullmove_number";
@@ -327,8 +332,23 @@ impl ChessRules {
             return Ok(Vec::new());
         }
         let side = self.side_to_move(state)?;
+        let repetition_targets = if claim == ChessDrawClaim::ThreefoldRepetition {
+            self.repetition_move_targets(state, history, side.opponent())
+        } else {
+            None
+        };
         let mut claimable = Vec::new();
         for movement in self.legal_moves_for_side_with_history(state, Some(history), side)? {
+            if let Some((occupied, targets)) = &repetition_targets {
+                if movement.kind == ChessMoveKind::Normal
+                    && movement.capture.is_none()
+                    && !targets
+                        .contains(&((occupied & !bit_at(movement.from)) | bit_at(movement.to)))
+                    && state.entity(movement.actor)?.entity_type != PAWN
+                {
+                    continue;
+                }
+            }
             let choices = self.move_choices(
                 state,
                 Some(history),
@@ -356,6 +376,44 @@ impl ChessRules {
             }
         }
         Ok(claimable)
+    }
+
+    /// Two earlier positions must agree with the resulting occupancy before
+    /// an ordinary quiet move can claim a third occurrence. Full keys still
+    /// decide every claim that survives this check.
+    fn repetition_move_targets(
+        &self,
+        state: &GameState,
+        history: &History,
+        next_side: ChessSide,
+    ) -> Option<(u64, HashSet<u64>)> {
+        if !self.has_standard_pieces()
+            || self.game_rule_count() != 0
+            || history
+                .previous_turn()
+                .is_some_and(|last| last.after != *state)
+        {
+            return None;
+        }
+        let occupied = repetition_occupancy(state)?;
+        self.king(state, next_side).ok()?;
+        let initial = history.first_turn().map(|turn| &turn.before);
+        let recorded = history
+            .turns_newest_first()
+            .filter(|turn| turn_records_chess_move(turn))
+            .map(|turn| &turn.after);
+        let mut seen = HashSet::new();
+        let mut repeated = HashSet::new();
+        for earlier in initial.into_iter().chain(recorded) {
+            if self.side_to_move(earlier).ok()? != next_side {
+                continue;
+            }
+            let mask = repetition_occupancy(earlier)?;
+            if !seen.insert(mask) {
+                repeated.insert(mask);
+            }
+        }
+        Some((occupied, repeated))
     }
 
     pub fn claim_draw_after_move(
@@ -853,6 +911,47 @@ fn square_color(position: Position) -> bool {
 mod search_identity_tests {
     use super::*;
     use monumla_core::{EntityId, EntityState, RecordedAction};
+
+    #[test]
+    fn intended_repetition_results_match_full_move_projection() {
+        let rules = ChessRules::standard();
+        for pgn in [
+            "1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 *",
+            "1. Nf3 Nf6 2. Ng1 Ng8 3. Nc3 Nc6 *",
+            "[SetUp \"1\"]\n[FEN \"r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1\"]\n\n1. Ra2 Ra7 2. Ra1 Ra8 3. Ra2 Ra7 4. Ra1 *",
+        ] {
+            let timeline = rules.from_pgn(pgn).unwrap().timeline;
+            let state = timeline.current();
+            let history = timeline.history();
+            let side = rules.side_to_move(state).unwrap();
+            let claim = ChessDrawClaim::ThreefoldRepetition;
+            assert!(rules.repetition_move_targets(state, history, side.opponent()).is_some());
+            let expected: Vec<_> = rules
+                .legal_moves_for_side_with_history(state, Some(history), side)
+                .unwrap()
+                .into_iter()
+                .filter(|&movement| rules.projected_move_satisfies_claim(state, history, claim, movement, None).unwrap())
+                .map(|movement| (movement, None))
+                .collect();
+            assert_eq!(rules.claimable_draw_moves(state, history, claim).unwrap(), expected, "{pgn}");
+        }
+    }
+
+    #[test]
+    fn repetition_filter_preserves_history_mismatch_errors() {
+        let rules = ChessRules::standard();
+        let timeline = rules.from_pgn("1. Nf3 Nf6 *").unwrap().timeline;
+        let mut state = timeline.current().clone();
+        rules.set_halfmove_clock(&mut state, 7);
+        assert_eq!(
+            rules.claimable_draw_moves(
+                &state,
+                timeline.history(),
+                ChessDrawClaim::ThreefoldRepetition
+            ),
+            Err(monumla_core::CoreError::TurnStateMismatch.into()),
+        );
+    }
 
     #[test]
     fn repetition_with_the_same_occupied_squares_still_checks_en_passant() {
