@@ -410,3 +410,21 @@ The frozen WASM rules replayed all **4,863 positions** and verified the
 terminations. The runner preserved completed games across interruptions and
 resumed the original schedule. The frozen builds and raw runs are under
 `target/monumla-bench/chess-publish-dec/production-reference/`.
+
+## Shared variation paths (2026-12-05)
+
+`893e1c4` shares variation suffixes between the search, transposition
+tables, and resumable root. Reports still return the same ordered moves.
+All 15 native matrix cases preserved the work and answers. All 262
+release workspace tests and all three slow chess perft tests passed.
+
+On the four 30,000-node chess comparisons, median elapsed time fell by
+1.3–2.2% with the same depth, scores, lines, and stop reasons. The rook
+ending improved from 134.2 to 131.3 ms with non-overlapping observed
+ranges, and Callgrind instruction references fell from 1.043 to 1.034
+billion. Raw data is under
+`target/monumla-bench/chess-throughput-dec/shared-variation-path-*`.
+
+In the six-position [throughput suite](chess-throughput.png), the
+shared worker measured **11.81–25.92%** of Stockfish 19. The floor was the
+rook ending at **204,061 NPS** versus **1,727,456 NPS**.
