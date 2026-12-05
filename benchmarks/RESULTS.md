@@ -441,3 +441,21 @@ matrices and frozen builds are under
 `target/monumla-bench/chess-publish-dec/variation-checkpoint/`.
 [Comparison chart](performance.png) · [Complete matrix](latest-matrix.json) ·
 [Fixed-work history](performance-history.png)
+
+## Shared variation chess rating (2026-12-05)
+
+The frozen `893e1c4` build scored **27 wins, 0 draws, and 21 losses** in the
+48-game match against Stockfish 19 set to **1600**, at **120s+1s** with one
+search thread per engine. All games ended by checkmate across 24
+color-swapped pairs.
+The estimate is **1643.7 Elo** on the Stockfish reference scale, with a
+conservative paired 95% interval of **1449.0–1847.6**. The interval overlaps
+the previous confirmed result for `c87cfff`. [Elo chart](elo.png) ·
+[Rating data](elo.json)
+
+The frozen WASM rules replayed all **4,977 positions** and verified the
+terminations. The audit found 18 optional draw-claim positions. Three
+belonged to Stockfish in game 24, which Monumla won by checkmate. A draw
+claim by an intended move was available on each of those three turns.
+The frozen binaries, games, and audit are under
+`target/monumla-bench/chess-publish-dec/variation-checkpoint/`.

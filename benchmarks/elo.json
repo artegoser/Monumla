@@ -6,11 +6,11 @@
     "max_plies": 500,
     "opening_plies": "three built-in paired prefixes",
     "baseline": "/home/artemy/Documents/GitHub/nydra/target/monumla-bench/tools/stockfish-19/stockfish",
-    "candidate": "/home/artemy/Documents/GitHub/nydra/target/monumla-bench/chess-publish-dec/production-reference/stockfish_match",
+    "candidate": "/home/artemy/Documents/GitHub/nydra/target/monumla-bench/chess-publish-dec/variation-checkpoint/stockfish_match",
     "baseline_revision": "Stockfish 19",
-    "candidate_revision": "c87cfffe78aae910b3fa11b215614f453048e9cf",
+    "candidate_revision": "893e1c42e392d82a87fa00e31278d82dcf26450a",
     "baseline_sha256": "0f83d24cc46d2c66c60f16001af5444873bc112b7d028594513426894c12da19",
-    "candidate_sha256": "3258ac55099ba93e266f37b6a03d0d9f0155256bc02433eed70ab998c8206303",
+    "candidate_sha256": "43df35bde33019b7cccfb069a9f1e40ffea144d82edf8c7a37dd6d317e8da753",
     "baseline_settings": {
       "elo": 1600,
       "clock_ms": 120000,
@@ -29,90 +29,58 @@
     "jobs": 4,
     "cpus": "0,1,2,3",
     "platform": "Linux-7.3.4-300.fc45.x86_64-x86_64-with-glibc2.44",
-    "runner_revision": "c87cfffe78aae910b3fa11b215614f453048e9cf",
+    "runner_revision": "9b8ed237d50e3803d1565dcaf139bb9bf9de44ec",
     "runner_dirty": false,
-    "started_at": "2026-12-04T22:22:12.063970+00:00",
+    "started_at": "2026-12-05T09:58:35.689404+00:00",
     "load_average_at_start": [
-      2.45849609375,
-      3.66650390625,
-      4.50830078125
+      3.50439453125,
+      2.66748046875,
+      2.90283203125
     ],
     "opponent_uci": "Stockfish 19 by the Stockfish developers (see AUTHORS file)\nid name Stockfish 19\nid author the Stockfish developers (see AUTHORS file)\n\noption name Debug Log File type string default <empty>\noption name NumaPolicy type string default auto\noption name Threads type spin default 1 min 1 max 1024\noption name Hash type spin default 16 min 1 max 33554432\noption name Clear Hash type button\noption name Ponder type check default false\noption name MultiPV type spin default 1 min 1 max 256\noption name Skill Level type spin default 20 min 0 max 20\noption name Move Overhead type spin default 10 min 0 max 5000\noption name nodestime type spin default 0 min 0 max 10000\noption name UCI_Chess960 type check default false\noption name UCI_LimitStrength type check default false\noption name UCI_Elo type spin default 1320 min 1320 max 3190\noption name UCI_ShowWDL type check default false\noption name SyzygyPath type string default <empty>\noption name SyzygyProbeDepth type spin default 1 min 1 max 100\noption name Syzygy50MoveRule type check default true\noption name SyzygyProbeLimit type spin default 7 min 0 max 7\noption name EvalFile type string default nn-1a298aa575a0.nnue\nuciok\n",
     "reference_scale": "Stockfish UCI_Elo; documented calibration is 120 seconds + 1 second increment",
     "calibrated_time_control": true,
-    "paired_game_count_predeclared": 48,
-    "resumes": [
-      {
-        "started_at": "2026-12-04T22:29:58.187356+00:00",
-        "runner_revision": "c87cfffe78aae910b3fa11b215614f453048e9cf",
-        "runner_dirty": true,
-        "load_average_at_start": [
-          1.22509765625,
-          2.87255859375,
-          3.962890625
-        ]
-      },
-      {
-        "started_at": "2026-12-04T22:33:16.787428+00:00",
-        "runner_revision": "c87cfffe78aae910b3fa11b215614f453048e9cf",
-        "runner_dirty": true,
-        "load_average_at_start": [
-          1.09619140625,
-          2.7451171875,
-          3.7724609375
-        ]
-      },
-      {
-        "started_at": "2026-12-05T08:56:21.483167+00:00",
-        "runner_revision": "c877d39176a6e9a31e049cf6292d5e01bc2d640e",
-        "runner_dirty": true,
-        "load_average_at_start": [
-          1.44140625,
-          1.91650390625,
-          1.0849609375
-        ]
-      }
-    ]
+    "paired_game_count_predeclared": 48
   },
   "complete_schedule": true,
   "completed_games": 48,
   "planned_games": 48,
   "wdl": [
-    19,
+    27,
     0,
-    29
+    21
   ],
   "paired_wdl": [
-    19,
+    27,
     0,
-    29
+    21
   ],
   "unpaired_finished_games": 0,
   "unfinished_games": 0,
   "complete_pairs": 24,
   "excluded_pairs": 0,
   "pentanomial": [
-    9,
+    4,
     0,
-    11,
+    13,
     0,
-    4
+    7
   ],
   "score_interval_95": [
-    0.16332537584603207,
-    0.6672792697673802
+    0.2954691230618105,
+    0.8061586958290508
   ],
   "delta_elo": {
-    "point": -73.5,
-    "low": -283.8,
-    "high": 120.9
+    "point": 43.7,
+    "low": -151.0,
+    "high": 247.6
   },
   "method": "fixed-N conservative paired KL/Chernoff bound; independent pair assumption",
   "reference_setting": 1600,
   "reference_scale_elo": {
-    "point": 1526.5,
-    "low": 1316.2,
-    "high": 1720.9
+    "point": 1643.7,
+    "low": 1449.0,
+    "high": 1847.6
   },
   "rating_caveat": "Opponent-setting reference scale, not FIDE/CCRL rating; calibration depends on time control and pool.",
   "rating_label": "Stockfish UCI_Elo reference scale",
