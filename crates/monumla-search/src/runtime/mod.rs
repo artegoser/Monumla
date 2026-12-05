@@ -14,7 +14,7 @@ use std::{
     any::Any,
     cell::{Cell, OnceCell, RefCell},
     collections::{BTreeMap, HashMap, HashSet},
-    hash::BuildHasher,
+    hash::{BuildHasher, Hash, Hasher},
     rc::Rc,
     sync::Arc,
 };
@@ -422,7 +422,13 @@ impl SearchDomain for RuntimeDomain {
     }
     fn action_key(&self, action: &RuntimeAction) -> Option<u64> {
         const HASHER: FixedState = FixedState::with_seed(0x9e37_79b9_7f4a_7c15);
-        Some(HASHER.hash_one(&action.input))
+        let mut hasher = HASHER.build_hasher();
+        action.input.choices.len().hash(&mut hasher);
+        for choice in &action.input.choices {
+            choice.kind.hash(&mut hasher);
+            choice.data.semantic_digest().hash(&mut hasher);
+        }
+        Some(hasher.finish())
     }
     fn action_priority(&self, position: &GameTimeline, action: &RuntimeAction) -> i32 {
         if let Some(movement) = action.direct_move {
