@@ -60,6 +60,12 @@ UCI options and requested Elo are validated against the executable's advertised 
 
 Stockfish documents UCI_Elo as calibrated at **120 seconds + 1 second increment**, anchored to CCRL 40/4. Its setting is not a direct FIDE or Lichess rating, and changing control, hardware, openings or the engine version changes the interpretation. If the current engine loses every game against the weakest calibrated setting, there is **no finite maximum-likelihood Elo estimate**. Report a bound and use a weaker independently calibrated pool before publishing a point estimate. Do not turn a node limit or skill level into an invented Elo.
 
+Use `reference_report.py --run RUN_DIRECTORY` to publish a finished
+fixed-setting comparison to `elo.json` and `elo.png`. For a ladder,
+`reference_ladder_report.py --run LADDER_DIRECTORY` also writes the discovery
+curve and its data to `elo-calibration.png` and `elo-calibration.json`.
+The ladder publishes its rating estimate after the independent confirmation.
+
 `strength.py` converts mean expected score with `400 log10(p/(1-p))`. It uses complete swapped-color pairs as observations and a conservative 95% fixed-N KL/Chernoff bound for bounded pair scores; games inside a pair need not be independent. Independent representative pairs are an assumption, not a property proved by the script. The interval is deliberately wide for small samples and remains honest for all wins/losses. Unfinished pairs are excluded explicitly; their missing outcomes can bias results. This is not Fishtest's normalized-Elo/pentanomial GSPRT estimator, and it does not combine opponents into a calibrated pool rating.
 
 ```sh

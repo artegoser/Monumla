@@ -376,3 +376,23 @@ rating. It starts with a fresh schedule and its own binary.
 The frozen WASM rules replayed all **1,647 positions** from the 12 games
 and verified the reported terminations. The audit and raw calibration
 runs are under `target/monumla-bench/chess-publish-dec/verified/`.
+
+## Early transposition lookup (2026-12-05)
+
+`c877d39` checks the shared transposition tables before terminal rule
+queries. A usable cached bound avoids a second rules lookup for the same
+position, and an ordering hint borrows its stored move. The native
+15-case matrix preserved search work and answers. All 262 release
+workspace tests and shared-search Clippy checks passed.
+
+The four 30,000-node chess comparisons preserved scores, lines, and
+stop reasons. Median elapsed time improved by 0.4–3.5%, with overlapping
+observed ranges on all four positions. The rook ending's Callgrind
+instruction references fell from 1.063 billion to 1.043 billion with the
+same 4,608 transposition hits. Raw data is under
+`target/monumla-bench/chess-throughput-dec/shared-early-transposition-*`.
+
+The [throughput history](chess-throughput.png) now includes `c877d39`.
+The shared worker reached **11.62–23.64%** of Stockfish 19 across the six
+positions. The rook ending measured **205,350 NPS** against Stockfish's
+**1,766,827 NPS**, so it still sets the lowest ratio against the 50% target.
