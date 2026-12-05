@@ -1,18 +1,32 @@
 //! Alpha-beta/PVS traversal and move ordering.
 use super::*;
+use crate::ActionList;
+use std::{cmp::Reverse, rc::Rc};
 
-// Only a resumable root shares its ordering. Interior nodes keep their Vec and
-// incur no extra reference-counted allocation.
+type OrderKey = Reverse<(bool, bool, i32, u8, u32)>;
+
 enum OrderedActions<A> {
     Local(Vec<A>),
     Root(std::sync::Arc<Vec<A>>),
+    Shared {
+        actions: Rc<Vec<A>>,
+        order: Vec<(OrderKey, usize)>,
+    },
 }
-impl<A> std::ops::Deref for OrderedActions<A> {
-    type Target = [A];
-    fn deref(&self) -> &[A] {
+impl<A> OrderedActions<A> {
+    fn len(&self) -> usize {
         match self {
-            Self::Local(v) => v,
-            Self::Root(v) => v,
+            Self::Local(actions) => actions.len(),
+            Self::Root(actions) => actions.len(),
+            Self::Shared { order, .. } => order.len(),
+        }
+    }
+
+    fn at(&self, index: usize) -> &A {
+        match self {
+            Self::Local(actions) => &actions[index],
+            Self::Root(actions) => &actions[index],
+            Self::Shared { actions, order } => &actions[order[index].1],
         }
     }
 }
@@ -45,26 +59,36 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
         cached: Option<&D::Action>,
         ply: u16,
     ) {
-        actions.sort_by_cached_key(|action| {
-            let priority = self.domain.action_priority(position, action);
-            let killer = self.memory.killers[usize::from(ply)]
-                .iter()
-                .position(|a| a == action)
-                .map_or(0, |i| 2 - i);
-            let history = self
-                .domain
-                .action_key(action)
-                .and_then(|key| self.memory.history.get(&key))
-                .copied()
-                .unwrap_or(0);
-            std::cmp::Reverse((
-                preferred == Some(action),
-                cached == Some(action),
-                priority,
-                killer,
-                history,
-            ))
-        });
+        actions
+            .sort_by_cached_key(|action| self.order_key(position, action, preferred, cached, ply));
+    }
+
+    fn order_key(
+        &self,
+        position: &D::Position,
+        action: &D::Action,
+        preferred: Option<&D::Action>,
+        cached: Option<&D::Action>,
+        ply: u16,
+    ) -> OrderKey {
+        let priority = self.domain.action_priority(position, action);
+        let killer = self.memory.killers[usize::from(ply)]
+            .iter()
+            .position(|a| a == action)
+            .map_or(0, |i| 2 - i as u8);
+        let history = self
+            .domain
+            .action_key(action)
+            .and_then(|key| self.memory.history.get(&key))
+            .copied()
+            .unwrap_or(0);
+        Reverse((
+            preferred == Some(action),
+            cached == Some(action),
+            priority,
+            killer,
+            history,
+        ))
     }
     fn record_cutoff(&mut self, action: &D::Action, ply: u16, depth: u16) {
         self.statistics.cutoffs += 1;
@@ -173,20 +197,40 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
                 );
             }
             (OrderedActions::Root(frontier.actions), frontier.next, best)
+        } else if ply != 0 {
+            let preferred = preferred.first();
+            let cached = cached.and_then(|e| e.line.first());
+            let actions = match self.domain.action_list(position)? {
+                ActionList::Owned(mut actions) => {
+                    self.order(position, &mut actions, preferred, cached, ply);
+                    OrderedActions::Local(actions)
+                }
+                ActionList::Shared(actions) => {
+                    let mut order: Vec<_> = actions
+                        .iter()
+                        .enumerate()
+                        .map(|(index, action)| {
+                            (
+                                self.order_key(position, action, preferred, cached, ply),
+                                index,
+                            )
+                        })
+                        .collect();
+                    // The original index preserves rule order within equal keys.
+                    order.sort_unstable();
+                    OrderedActions::Shared { actions, order }
+                }
+            };
+            (actions, 0, None)
         } else {
             let mut actions = self.domain.actions(position)?;
-            if ply == 0 {
-                actions.retain(|a| {
-                    !self.excluded_root.contains(a)
-                        && self
-                            .allowed_root
-                            .as_ref()
-                            .map_or(true, |allowed| allowed.contains(a))
-                });
-            }
-            if actions.is_empty() {
-                return Err(Abort::Error(SearchError::NoActions));
-            }
+            actions.retain(|a| {
+                !self.excluded_root.contains(a)
+                    && self
+                        .allowed_root
+                        .as_ref()
+                        .map_or(true, |allowed| allowed.contains(a))
+            });
             self.order(
                 position,
                 &mut actions,
@@ -204,6 +248,9 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
                 None,
             )
         };
+        if actions.len() == 0 {
+            return Err(Abort::Error(SearchError::NoActions));
+        }
         let forced = actions.len() == 1;
         let mut action_context = if forced {
             None
@@ -217,13 +264,14 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
             self.emergency = best
                 .as_ref()
                 .and_then(|line| line.actions.first())
-                .or_else(|| actions.first())
+                .or_else(|| Some(actions.at(0)))
                 .cloned();
         }
         let root_total = actions.len();
         let mut root_done = next;
         let mut all_proven = best.as_ref().map_or(true, |line| line.proven);
-        for (index, action) in actions.iter().enumerate().skip(next) {
+        for index in next..root_total {
+            let action = actions.at(index);
             if ply == 0 {
                 self.root_started(depth, root_total, index, action);
             }
@@ -340,7 +388,7 @@ impl<D: SearchDomain, F: FnMut() -> bool> Context<'_, D, F> {
                     allowed: self.allowed_root.clone(),
                     actions: match &actions {
                         OrderedActions::Root(v) => v.clone(),
-                        OrderedActions::Local(_) => unreachable!(),
+                        _ => unreachable!(),
                     },
                     next: index + 1,
                     best: best.clone(),

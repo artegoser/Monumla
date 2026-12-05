@@ -15,6 +15,13 @@ pub struct Quiescence<A> {
     pub stand_pat: bool,
 }
 
+/// A complete legal action list for search. Shared lists stay in rule order
+/// so multiple visits can apply distinct search orderings without copying them.
+pub enum ActionList<A> {
+    Owned(Vec<A>),
+    Shared(Rc<Vec<A>>),
+}
+
 pub trait SearchDomain {
     type Position;
     type Action: Clone + PartialEq;
@@ -39,6 +46,12 @@ pub trait SearchDomain {
         perspective: Self::Perspective,
     ) -> Result<NodeRole, Self::Error>;
     fn actions(&self, position: &Self::Position) -> Result<Vec<Self::Action>, Self::Error>;
+    fn action_list(
+        &self,
+        position: &Self::Position,
+    ) -> Result<ActionList<Self::Action>, Self::Error> {
+        self.actions(position).map(ActionList::Owned)
+    }
     /// Keeps any prepared action context alive while search explores siblings.
     fn retain_action_context(&self, _position: &Self::Position) -> Option<Rc<dyn Any>> {
         None

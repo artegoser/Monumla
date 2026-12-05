@@ -2,7 +2,7 @@
 //! Games supply their normal interaction rules and outcome registry. They do not
 //! implement SearchDomain, move ordering, or a search adapter. Optional position
 //! estimates and hidden-information constraints are ordinary ruleset knowledge.
-use crate::{fingerprint, NodeRole, Quiescence, SearchDomain};
+use crate::{fingerprint, ActionList, NodeRole, Quiescence, SearchDomain};
 use foldhash::fast::{FixedState, RandomState};
 use monumla_core::{
     ChoiceId, ChoiceInput, ChoiceSummary, DirectMove, GameOutcome, GameState, GameTimeline,
@@ -46,23 +46,25 @@ impl PreparedInteraction {
         Ok(summary)
     }
 
-    fn driver(&self) -> Result<Driver, InteractionError> {
-        if let Some(driver) = self.driver.get() {
-            return Ok(driver.clone());
+    fn driver(&self) -> Result<&Driver, InteractionError> {
+        if self.driver.get().is_none() {
+            let driver = InteractionDriver::new(self.rules.clone(), self.turn.clone())?;
+            let _ = self.driver.set(driver);
         }
-        let driver = InteractionDriver::new(self.rules.clone(), self.turn.clone())?;
-        let _ = self.driver.set(driver.clone());
-        Ok(driver)
+        Ok(self.driver.get().expect("ordinary interaction is prepared"))
     }
 
-    fn tactical_driver(&self) -> Result<Option<Driver>, InteractionError> {
-        if let Some(driver) = self.tactical_driver.get() {
-            return Ok(driver.clone());
+    fn tactical_driver(&self) -> Result<Option<&Driver>, InteractionError> {
+        if self.tactical_driver.get().is_none() {
+            let driver =
+                InteractionDriver::with_tactical_choices(self.rules.clone(), self.turn.clone())?;
+            let _ = self.tactical_driver.set(driver);
         }
-        let driver =
-            InteractionDriver::with_tactical_choices(self.rules.clone(), self.turn.clone())?;
-        let _ = self.tactical_driver.set(driver.clone());
-        Ok(driver)
+        Ok(self
+            .tactical_driver
+            .get()
+            .expect("tactical interaction is prepared")
+            .as_ref())
     }
 }
 
@@ -115,7 +117,7 @@ pub struct RuntimeDomain {
     search_identity: Option<Rc<SearchIdentity>>,
     interactions: RefCell<HashMap<u128, Rc<PreparedInteraction>, RandomState>>,
     outcomes: RefCell<HashMap<u128, Option<GameOutcome>, RandomState>>,
-    cache: RefCell<HashMap<u128, Vec<RuntimeAction>, RandomState>>,
+    cache: RefCell<HashMap<u128, Rc<Vec<RuntimeAction>>, RandomState>>,
     weights: RefCell<BTreeMap<EntityFeatures, i32>>,
     pub information_memory:
         std::cell::RefCell<crate::InformationMemory<RuntimeAction, GameTimeline>>,
@@ -194,10 +196,6 @@ impl RuntimeDomain {
         Ok(interaction)
     }
 
-    fn driver(&self, position: &GameTimeline) -> Result<Driver, InteractionError> {
-        self.prepared(position)?.driver()
-    }
-
     fn replay(
         &self,
         position: &GameTimeline,
@@ -216,12 +214,12 @@ impl RuntimeDomain {
                         .issued_choice(movement.choice)
                         .is_ok_and(|choice| choice.kind == input.kind && choice.data == input.data)
                     {
-                        return driver.finish_with_choice(movement.choice);
+                        return driver.clone().finish_with_choice(movement.choice);
                     }
                 }
             }
         }
-        let mut driver = self.driver(position)?;
+        let mut driver = self.prepared(position)?.driver()?.clone();
         for input in &action.input.choices {
             let interaction = driver.interaction();
             let matches = |choice: &monumla_core::Choice| {
@@ -357,12 +355,22 @@ impl SearchDomain for RuntimeDomain {
         )
     }
     fn actions(&self, position: &GameTimeline) -> Result<Vec<RuntimeAction>, Self::Error> {
+        Ok(match self.action_list(position)? {
+            ActionList::Owned(actions) => actions,
+            ActionList::Shared(actions) => actions.as_ref().clone(),
+        })
+    }
+
+    fn action_list(
+        &self,
+        position: &GameTimeline,
+    ) -> Result<ActionList<RuntimeAction>, Self::Error> {
         let key = position.semantic_digest();
         if let Some(actions) = self.cache.borrow().get(&key) {
-            return Ok(actions.clone());
+            return Ok(ActionList::Shared(actions.clone()));
         }
         if self.outcome(position)?.is_some() {
-            return Ok(Vec::new());
+            return Ok(ActionList::Owned(Vec::new()));
         }
         let mut results = Vec::new();
         self.enumerate(position, |action| {
@@ -370,6 +378,7 @@ impl SearchDomain for RuntimeDomain {
             Ok(true)
         })?;
         self.cache_actions(position, key, results)
+            .map(ActionList::Shared)
     }
 
     fn retain_action_context(&self, position: &GameTimeline) -> Option<Rc<dyn Any>> {
@@ -510,7 +519,7 @@ impl SearchDomain for RuntimeDomain {
             .get(&position.semantic_digest())
             .cloned();
         if let Some(actions) = cached {
-            for action in &actions {
+            for action in actions.iter() {
                 if !Self::tactical(action) && !self.losing_declaration(position, action)? {
                     return Ok(Some(true));
                 }

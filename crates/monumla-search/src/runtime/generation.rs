@@ -40,13 +40,14 @@ impl RuntimeDomain {
         position: &GameTimeline,
         finish: impl FnMut(RuntimeAction) -> Result<bool, InteractionError>,
     ) -> Result<(), InteractionError> {
-        self.enumerate_from(position, self.driver(position)?, false, finish)
+        let prepared = self.prepared(position)?;
+        self.enumerate_from(position, prepared.driver()?, false, finish)
     }
 
     pub(super) fn enumerate_from(
         &self,
         position: &GameTimeline,
-        driver: Driver,
+        driver: &Driver,
         tactical_list: bool,
         mut finish: impl FnMut(RuntimeAction) -> Result<bool, InteractionError>,
     ) -> Result<(), InteractionError> {
@@ -74,7 +75,7 @@ impl RuntimeDomain {
             return Ok(());
         }
 
-        let mut stack = vec![(driver, Vec::new())];
+        let mut stack = vec![(driver.clone(), Vec::new())];
         let mut visited = HashSet::new();
         let mut outcomes: HashMap<u128, Representatives> = HashMap::new();
         while let Some((driver, path)) = stack.pop() {
@@ -185,7 +186,7 @@ impl RuntimeDomain {
         position: &GameTimeline,
         key: u128,
         mut results: Vec<RuntimeAction>,
-    ) -> Result<Vec<RuntimeAction>, InteractionError> {
+    ) -> Result<Rc<Vec<RuntimeAction>>, InteractionError> {
         // Immediate losing declarations (for example resignation) are dominated
         // when an ordinary legal continuation exists. This uses outcomes only.
         if results.iter().any(|action| action.direct_move.is_none()) {
@@ -201,9 +202,12 @@ impl RuntimeDomain {
             results = if live.is_empty() { losing } else { live };
         }
         let mut cache = self.cache.borrow_mut();
-        if cache.len() >= 16 || cache.values().map(Vec::len).sum::<usize>() + results.len() > 2048 {
+        if cache.len() >= 16
+            || cache.values().map(|actions| actions.len()).sum::<usize>() + results.len() > 2048
+        {
             cache.clear();
         }
+        let results = Rc::new(results);
         cache.insert(key, results.clone());
         Ok(results)
     }
