@@ -633,3 +633,46 @@ fixed-budget games, all ending by checkmate. The calibrated estimate of
 **1643.7 Elo** comes from the earlier 48-game `893e1c4` reference run.
 Raw results are under `target/monumla-bench/chess-publish-dec/choice-digest-checkpoint/`
 and `target/monumla-bench/chess-throughput-dec/shared-choice-data-digests-*`.
+
+## Reuse move geometry and king safety (2026-12-05)
+
+`3a57271` reuses destination lookups in ordinary chess move generation. The
+normal king-safety calculation locates the king in the attack masks, and
+castling reuses the check and attack results for the same position. The
+rules still issue and apply those moves through the shared runtime.
+
+All six 30,000-node chess cases and three archived 10,000-node prefixes
+preserved their work and results against `286b22f`. The initial position
+and queenside pressure used **5.9% and 4.2% less median time**, respectively,
+with non-overlapping observed ranges. The Italian and Kiwipete medians
+fell **5.7% and 5.4%**, with overlapping ranges. The central-knights result
+varied in the first run. A 15-repeat run on CPU 6 measured **2.9% less
+median time** with overlapping ranges. Rechecks of the 80-, 160-, and
+240-ply prefixes used **1.3%, 2.8%, and 0.7% less median time**, respectively,
+with overlapping ranges.
+
+At 30,000 nodes, Callgrind instruction references fell from **1,347.7 to
+1,272.4 million** on the Italian position and **851.8 to 839.0 million** on
+the rook ending. The rook ending kept 4,608 transposition hits.
+
+All 30 native and WASM matrix cases preserved work and results. The three
+chess cases used **3.1–4.3% less native median time** and **6.4–7.9% less
+WASM median time**. The first WASM matrix measured slower Go 9×9 and two
+Battleship cases with non-overlapping ranges. A 25-repeat recheck had
+overlapping ranges and median times within 1.4% on all three cases.
+[Comparison](performance.png) · [Timing history](performance-history.png)
+
+The six one-second same-core comparisons reached **13.58–36.76%** of
+Stockfish 19. The initial position reached **295,228 NPS**. The rook ending
+reached **235,619 NPS** compared with **1,734,882 NPS** for Stockfish. Both
+measured more rook-ending NPS than at the preceding checkpoint. Stockfish's
+larger increase reduced Monumla's measured share on that position.
+[Throughput history](chess-throughput.png) · [Checkpoint data](chess-throughput.json)
+
+All 270 release tests, three slow perft cases, and seven frozen-WASM audit
+checks passed. Both builds agreed on every move replay in four fixed-budget
+games, all ending by checkmate. The archived 48-game rating match reproduced
+all **4,977 positions** and **18 draw-claim opportunities**. The calibrated
+**1643.7 Elo** estimate comes from the earlier `893e1c4` reference run.
+Raw results are under `target/monumla-bench/chess-publish-dec/king-safety-checkpoint/`
+and `target/monumla-bench/chess-throughput-dec/shared-king-safety-final-*`.

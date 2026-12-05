@@ -3430,6 +3430,65 @@
             }
           },
           "relative_throughput": 1.1214399539320186
+        },
+        {
+          "revision": "3a57271f3765378877c2ed0ed39b611e921bf03b",
+          "binary_sha256": "bd261ae4d0d5a29f5becb0027bdbb49779144d248846368690481e724567e7ff",
+          "measured_at": "2026-12-05T12:39:32.208512+00:00",
+          "timings": {
+            "chess-knights": {
+              "median_ms": 21.235854000000472,
+              "min_ms": 20.992795000000115,
+              "max_ms": 21.44798499999979
+            }
+          },
+          "relative_throughput": 1.1987499238987707
+        }
+      ],
+      "build_id": "rust1.99.1-release-to-thin-lto"
+    },
+    "wasm-chess-italian-rust1.99.1-release-to-thin-lto": {
+      "runtime": "wasm",
+      "suite": {
+        "id": "chess-italian",
+        "ruleset": "chess",
+        "pgn": "benchmarks/positions/chess/italian-queen-g4.pgn",
+        "depth": 3,
+        "nodes": 100000,
+        "lines": 1,
+        "seed": 1,
+        "fixture_sha256": {
+          "pgn": "1ebaf3d7f105f97ee69515ee39db3a286f1ec14e27f97a76c6e1501b57b455f1"
+        },
+        "warmups": 5,
+        "warmup_ms": 1000
+      },
+      "points": [
+        {
+          "revision": "286b22f0a5c12a676779d672dc5ecd08ff91fcf7",
+          "binary_sha256": "dfface7cc27c912a4887f8345f9f9202f478c3783118a85cf58a34a91dfda0fe",
+          "measured_at": "2026-12-05T12:39:32.208512+00:00",
+          "timings": {
+            "chess-italian": {
+              "median_ms": 27.00833300000022,
+              "min_ms": 26.50173300000006,
+              "max_ms": 28.113712000000305
+            }
+          },
+          "relative_throughput": 1.0
+        },
+        {
+          "revision": "3a57271f3765378877c2ed0ed39b611e921bf03b",
+          "binary_sha256": "bd261ae4d0d5a29f5becb0027bdbb49779144d248846368690481e724567e7ff",
+          "measured_at": "2026-12-05T12:39:32.208512+00:00",
+          "timings": {
+            "chess-italian": {
+              "median_ms": 25.157674000000043,
+              "min_ms": 24.65907399999969,
+              "max_ms": 26.121294000000034
+            }
+          },
+          "relative_throughput": 1.0735624048550823
         }
       ],
       "build_id": "rust1.99.1-release-to-thin-lto"
